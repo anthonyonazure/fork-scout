@@ -5,7 +5,7 @@
 - Added: browser extension 0.3.0.
   - Works on GitHub Enterprise sites as well as github.com. Add a site in Settings (the API address is filled in); each site has its own reading and forking tokens, its own "open by itself" switch and its own AI review switch, which starts off for Enterprise sites.
   - The page panel appears on every page inside a repository, can open by itself, rolls up to its title bar or shrinks to a floating icon, and remembers that per site. It scans only while open and when the repository changes, and pauses when GitHub's hourly allowance runs low.
-  - GitHub's answers are remembered in memory for 10 minutes and re-checked with ETags after that, so reopening the panel or the results page costs no requests.
+  - GitHub's answers are remembered in memory for 10 minutes and re-checked with ETags after that, so reopening the panel or the results page costs no requests. Comparison answers are trimmed to the fields fork-scout reads, so even a fork far ahead of the original fits.
   - The fork list shows ahead and behind counts, the last commit date, stars, whether a fork has commits of its own, and its licence (flagged when it differs from the original's). Untouched copies are kept but hidden by default.
   - Clicking a fork opens it in the same tab; Cmd or Ctrl click opens a new tab.
   - Pattern search page: a plain-language form over name, description, README text, topics, language, stars, last updated and file contents, with the generated GitHub query shown, a pattern tester, and saved searches.
@@ -13,7 +13,7 @@
   - Spreadsheet (CSV) and Markdown exports of fork lists and search results; saved scans that rerun with one click.
   - AI review now shows exactly what will be sent (text, model, size, destination) before sending, and sends that stored request unchanged. The fork confirmation names the site, the account and the exact request.
   - Three icon designs (`assets/icons/`), design 1 wired in.
-  - Tests: 120 JavaScript tests, including the real background worker run against a fake browser; CI now runs them.
+  - Tests: 123 JavaScript tests, including the real background worker run against a fake browser; CI now runs them.
 - Added: `docs/phase-2-plans.md` (design only): merging forks with commit picking and a licence check, syncing with the original's latest release, and a deeper security scan.
 - Added: bad-fork regression suite (`tests/test_bad_forks.py`) and `TEST-REPORT.md`.
 - Fixed: shell startup file edits are now flagged (the rule could not match before a dot).

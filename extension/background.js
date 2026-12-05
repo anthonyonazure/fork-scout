@@ -158,6 +158,8 @@ async function github(site, path, { method = "GET", body, write = false, refresh
   if (!res.ok) return { ok: false, error: `${site.id} answered ${res.status}.` };
   let data;
   try { data = await res.json(); } catch (e) { return { ok: false, error: `${site.id} sent an answer fork-scout could not read.` }; }
+  // Pages get the same trimmed comparison whether it came from GitHub or from memory.
+  if (useCache && Cache.isComparePath(path)) data = Cache.slimCompare(data);
   if (useCache) {
     const size = JSON.stringify(data).length;
     if (Cache.storable(size)) await cacheWrite(key, { t: Date.now(), etag: res.headers.get("etag"), d: data }, size);

@@ -21,6 +21,24 @@ test("cache: evicts the oldest entries until everything fits", () => {
   assert.ok(Cache.storable(1000) && !Cache.storable(Cache.MAX_ENTRY + 1));
 });
 
+test("cache: big comparison answers are trimmed to what fork-scout reads, with the same scan fingerprint", () => {
+  const Scan = require("../scanlib.js");
+  const commit = (sha, msg, date) => ({ sha, url: "https://api.github.com/x".repeat(20), html_url: "h", author: { login: "a", avatar_url: "u".repeat(80) },
+    parents: [{ sha: "p", url: "u" }], commit: { message: msg, author: { name: "A", email: "a@x", date }, committer: { name: "C", email: "c@x", date }, tree: { sha: "t" } } });
+  const full = { ahead_by: 2, behind_by: 5, status: "diverged", total_commits: 2, url: "u", html_url: "h", permalink_url: "p",
+    base_commit: commit("b", "base", "2026-01-01T00:00:00Z"), merge_base_commit: commit("m", "base", "2026-01-02T00:00:00Z"),
+    commits: [commit("c1", "Add x", "2026-02-01T00:00:00Z"), commit("c2", "Fix y\n\nbody", "2026-02-02T00:00:00Z")],
+    files: [{ filename: "a.py", status: "modified", changes: 3, additions: 2, deletions: 1, sha: "f1", patch: "@@\n+x", blob_url: "b", raw_url: "r", contents_url: "c" }] };
+  const slim = Cache.slimCompare(full);
+  assert.strictEqual(Scan.fingerprint(slim), Scan.fingerprint(full));
+  assert.ok(JSON.stringify(slim).length < JSON.stringify(full).length / 2);
+  assert.deepStrictEqual(slim.files[0], { filename: "a.py", status: "modified", changes: 3, additions: 2, deletions: 1, sha: "f1", patch: "@@\n+x" });
+  assert.strictEqual(slim.commits[1].commit.message, "Fix y\n\nbody");
+  assert.strictEqual(slim.commits[1].commit.committer.date, "2026-02-02T00:00:00Z");
+  assert.strictEqual(slim.merge_base_commit.commit.committer.date, "2026-01-02T00:00:00Z");
+  assert.ok(Cache.isComparePath("/repos/o/r/compare/main...u:main") && !Cache.isComparePath("/repos/o/r/forks"));
+});
+
 // ---- export
 const row = (over = {}) => ({
   fork: { full_name: "alice/tool", stargazers_count: 2, licence: "MIT" }, unique: true, ahead: 3, behind: 1, lastCommit: "2026-12-01T00:00:00Z",
