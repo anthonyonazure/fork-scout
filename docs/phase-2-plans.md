@@ -13,7 +13,7 @@ An extension has no access to files or programs on the computer. Merging, replay
 | Where git runs | On GitHub's machine, with a log you can read afterwards | On your Mac, using your own git and the existing skill scripts |
 | Good for | Anything whose result lands in your GitHub account | Local dry runs, and jobs that must touch the Mac (building and installing an app) |
 
-Recommendation: use Actions by default (no install, works from any computer including a work Cloud PC, every run leaves a readable log), and add the helper only where something must happen on the Mac itself.
+Recommendation: use Actions by default (no install, works from any computer, every run leaves a readable log), and add the helper only where something must happen on the Mac itself.
 
 Rules that carry over from phase 1 into everything below: every write shows exactly what will happen and asks each time; nothing from a stranger's fork is ever run (git merges text, it does not execute it, and the workflows never run a stranger's build or tests with secrets available); each pick must pass the same scan and copy gate as forking does today.
 

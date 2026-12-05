@@ -27,6 +27,9 @@
   const btn = (text, cls = "secondary small") => el("button", { type: "button", class: cls }, text);
   const siteRecords = () => caps.sites.map((s) => ({ id: s.id, web: s.web }));
   const siteId = () => ($("site").value || Hosts.GITHUB_ID);
+  /** What the loaded repo's site allows (its API address, tokens, AI switch). Picking another site in the dropdown
+   * does not change it, so a fork card and its confirmation always describe the site the fork is on. */
+  const cc = () => (current && current.caps) || caps;
 
   // ------------------------------------------------------------ capabilities and the site picker
 
@@ -34,6 +37,7 @@
     const c = await send({ type: "capabilities", site: id });
     if (!c.ok) return;
     caps = c;
+    if (current && current.site === c.site) current.caps = c;
     const pick = $("site");
     const keep = pick.value || c.site;
     pick.replaceChildren(...c.sites.map((s) => el("option", { value: s.id }, s.id)));
@@ -105,14 +109,14 @@
     const actions = el("div", { class: "actions" });
     const aiBtn = btn(row.aiBusy ? "Reviewing..." : row.ai ? "Run AI review again" : "AI review...", "secondary");
     aiBtn.disabled = !!row.aiBusy;
-    aiBtn.title = caps.aiOn ? "Shows exactly what would be sent to Anthropic, and sends it only if you say so"
-      : !caps.aiKey ? "Add an AI key in Settings to turn this on" : `AI review is off for ${current.site} in Settings`;
-    aiBtn.addEventListener("click", () => (caps.aiOn ? runAi(row) : chrome.runtime.openOptionsPage()));
+    aiBtn.title = cc().aiOn ? "Shows exactly what would be sent to Anthropic, and sends it only if you say so"
+      : !cc().aiKey ? "Add an AI key in Settings to turn this on" : `AI review is off for ${current.site} in Settings`;
+    aiBtn.addEventListener("click", () => (cc().aiOn ? runAi(row) : chrome.runtime.openOptionsPage()));
     const blocked = row.scan.verdict === "DO NOT FORK";
     const forkBtn = btn(row.forkedUrl ? "Forked" : row.forkBusy ? "Forking..." : "Fork a copy...", "");
     forkBtn.disabled = blocked || !!row.forkedUrl || !!row.forkBusy;
-    forkBtn.title = blocked ? "Blocked: the scan found serious flags" : caps.canFork ? `Create a fork in your account on ${current.site} (asks first)` : "Add a fork token in Settings to turn this on";
-    forkBtn.addEventListener("click", () => (caps.canFork ? startFork(row) : chrome.runtime.openOptionsPage()));
+    forkBtn.title = blocked ? "Blocked: the scan found serious flags" : cc().canFork ? `Create a fork in your account on ${current.site} (asks first)` : "Add a fork token in Settings to turn this on";
+    forkBtn.addEventListener("click", () => (cc().canFork ? startFork(row) : chrome.runtime.openOptionsPage()));
     actions.append(aiBtn, forkBtn);
     if (row.forkedUrl) actions.append(el("span", { class: "good" }, "Created: "), link(row.forkedUrl, row.forkedName));
     if (row.forkError) actions.append(el("span", { class: "err" }, row.forkError));
@@ -205,7 +209,7 @@
       accept.addEventListener("change", () => (ok.disabled = !accept.checked));
       box.append(
         el("p", {}, `This copies ${row.fork.full_name} into your account on ${current.site}. Nothing is installed or run. Exactly one request is sent:`),
-        el("div", { class: "request" }, `POST ${caps.api}/repos/${row.fork.full_name}/forks`, el("br"), `{"default_branch_only": true}`),
+        el("div", { class: "request" }, `POST ${cc().api}/repos/${row.fork.full_name}/forks`, el("br"), `{"default_branch_only": true}`),
         el("ul", {},
           el("li", {}, `Account: ${login} on ${current.site}`),
           el("li", {}, `Creates: ${login}/${row.fork.name}, with only the default branch (${row.fork.default_branch})`),
@@ -244,7 +248,7 @@
     if (parsed.error) return void ($("status").textContent = parsed.error);
     if (parsed.site.id !== caps.site) await refreshCaps(parsed.site.id);
     const mine = ++seq;
-    current = { site: parsed.site.id, web: parsed.site.web, owner: parsed.owner, repo: parsed.repo, rows: [], counts: null, done: false };
+    current = { site: parsed.site.id, web: parsed.site.web, owner: parsed.owner, repo: parsed.repo, rows: [], counts: null, done: false, caps };
     const cur = current;
     $("site").value = cur.site;
     $("repo").value = `${cur.owner}/${cur.repo}`;

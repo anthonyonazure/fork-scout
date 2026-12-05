@@ -131,6 +131,12 @@ $("save").addEventListener("click", async () => {
   const key = $("aikey").value.trim();
   await chrome.storage.local.set({ sites, tokens, aiModel: $("model").value });
   if (key) await chrome.storage.local.set({ anthropicKey: key }); else await chrome.storage.local.remove("anthropicKey");
+  // Version 0.2 kept github.com's tokens under these two names. Keep them equal, so going back to 0.2 still works
+  // and a token removed here is removed there too.
+  const gh = tokens[Hosts.GITHUB_ID] || {};
+  for (const [legacy, value] of [["githubToken", gh.read], ["githubWriteToken", gh.write]]) {
+    if (value) await chrome.storage.local.set({ [legacy]: value }); else await chrome.storage.local.remove(legacy);
+  }
   await chrome.runtime.sendMessage({ type: "settings-changed" });
   say($("saved"), "Saved", "ok");
   setTimeout(() => say($("saved"), ""), 1500);
@@ -139,7 +145,7 @@ $("save").addEventListener("click", async () => {
 chrome.storage.local.get(["sites", "tokens", "anthropicKey", "aiModel", "githubToken", "githubWriteToken"]).then((s) => {
   sites = Hosts.normalizeSites(s.sites);
   tokens = s.tokens && typeof s.tokens === "object" ? s.tokens : {};
-  if (!tokens[Hosts.GITHUB_ID] && (s.githubToken || s.githubWriteToken)) tokens[Hosts.GITHUB_ID] = { read: s.githubToken || "", write: s.githubWriteToken || "" };
+  if (!tokens[Hosts.GITHUB_ID] && (s.githubToken || s.githubWriteToken)) tokens[Hosts.GITHUB_ID] = { read: s.githubToken || "", write: s.githubWriteToken || "" }; // before the first migration ran
   if (s.anthropicKey) $("aikey").value = s.anthropicKey;
   $("model").value = Policy.modelOrDefault(s.aiModel);
   draw();

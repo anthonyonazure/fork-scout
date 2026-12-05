@@ -266,15 +266,17 @@ async function syncContentScripts() {
   if (add.length) await chrome.scripting.registerContentScripts(add);
 }
 
-/** Moves tokens saved by version 0.2 (one GitHub token of each kind) into the per-site layout. */
+/**
+ * Copies tokens saved by version 0.2 (one GitHub token of each kind) into the per-site layout, once.
+ * The old keys are kept, and Settings keeps them equal to github.com's tokens, so going back to 0.2 still works.
+ * Runs only while github.com has no per-site entry yet, so a token removed later never comes back.
+ */
 async function migrate() {
   const s = await chrome.storage.local.get(["githubToken", "githubWriteToken", "tokens", "sites"]);
-  if (s.githubToken || s.githubWriteToken) {
-    const tokens = s.tokens && typeof s.tokens === "object" ? s.tokens : {};
-    const gh = tokens[Hosts.GITHUB_ID] || {};
-    tokens[Hosts.GITHUB_ID] = { read: gh.read || s.githubToken || "", write: gh.write || s.githubWriteToken || "" };
+  const tokens = s.tokens && typeof s.tokens === "object" ? s.tokens : {};
+  if ((s.githubToken || s.githubWriteToken) && !tokens[Hosts.GITHUB_ID]) {
+    tokens[Hosts.GITHUB_ID] = { read: s.githubToken || "", write: s.githubWriteToken || "" };
     await chrome.storage.local.set({ tokens });
-    await chrome.storage.local.remove(["githubToken", "githubWriteToken"]);
   }
   if (!Array.isArray(s.sites)) await chrome.storage.local.set({ sites: [Hosts.GITHUB] });
 }

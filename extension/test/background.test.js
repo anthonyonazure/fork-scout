@@ -222,13 +222,17 @@ test("release alerts: adding a watch on a fork watches its original", async () =
   assert.deepStrictEqual([w.lastTag, w.unseen, w.etag], ["v2.0", false, '"r1"']);
 });
 
-test("tokens saved by version 0.2 are moved into the per-site layout", async () => {
+test("tokens saved by version 0.2 are copied into the per-site layout once, and kept for going back", async () => {
   const b = boot({ local: { githubToken: "OLD_READ", githubWriteToken: "OLD_WRITE" }, route: okRoute });
   await vm.runInContext("migrate()", b.ctx); // what the install and update event runs
   const data = b.chrome.storage.local.data;
   assert.deepStrictEqual(data.tokens["github.com"], { read: "OLD_READ", write: "OLD_WRITE" });
-  assert.ok(!("githubToken" in data) && !("githubWriteToken" in data));
+  assert.strictEqual(data.githubToken, "OLD_READ", "0.2 still finds its token if rolled back");
   assert.deepStrictEqual(data.sites.map((s) => s.id), ["github.com"]);
   await b.call({ type: "github-get", path: "/repos/octo/tool" }, ghPage);
   assert.strictEqual(b.calls[0].init.headers.Authorization, "Bearer OLD_READ");
+  // A token removed later in Settings never comes back on the next update.
+  data.tokens["github.com"] = { read: "", write: "OLD_WRITE" };
+  await vm.runInContext("migrate()", b.ctx);
+  assert.strictEqual(b.chrome.storage.local.data.tokens["github.com"].read, "");
 });
