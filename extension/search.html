@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fork-scout pattern search</title>
+<link rel="icon" href="icons/icon-32.png">
+<style>
+  :root { --bg: #fff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; --card: #f6f8fa; --mark: #fff3a3;
+          --okbg: #dafbe1; --okfg: #116329; --warnbg: #fff8c5; --warnfg: #7d4e00; --badfg: #a40e26; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --accent: #4493f8; --card: #151b23; --mark: #5a4b00;
+          --okbg: #12261e; --okfg: #7ee2a8; --warnbg: #2d2a12; --warnfg: #e3b341; --badfg: #ff8182; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; margin: 0; }
+  main { max-width: 940px; margin: 0 auto; padding: 20px 16px 60px; }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .top h1 { font-size: 22px; margin: 0; } .grow { flex: 1; }
+  h2 { font-size: 17px; margin: 0 0 8px; } h3 { font-size: 15px; margin: 14px 0 6px; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 14px 0; background: var(--card); }
+  .line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+  input[type=text], input[type=number], input[type=date], select, textarea { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+  input.value { flex: 1 1 200px; min-width: 140px; }
+  textarea { width: 100%; min-height: 90px; resize: vertical; }
+  button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.small { padding: 3px 10px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  code, .query { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .query { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; word-break: break-all; margin: 4px 0; }
+  .warn { background: var(--warnbg); color: var(--warnfg); border-radius: 6px; padding: 6px 10px; font-size: 13px; margin: 6px 0; }
+  .err { color: var(--badfg); font-size: 14px; }
+  .good { color: var(--okfg); }
+  .sample { white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; max-height: 200px; overflow: auto; font-size: 13px; }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; }
+  .result { border-top: 1px solid var(--line); padding: 9px 0; }
+  .result .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .badge { padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--okbg); color: var(--okfg); }
+  .badge.warnb { background: var(--warnbg); color: var(--warnfg); }
+  ol { margin: 4px 0 4px 20px; padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <img src="icons/icon-32.png" width="32" height="32" alt="">
+    <h1>Pattern search</h1>
+    <span class="grow"></span>
+    <button type="button" class="secondary" id="forksBtn">Fork results</button>
+    <button type="button" class="secondary" id="settings">Settings</button>
+  </div>
+  <p class="muted">Build a search in plain words. GitHub searches for the words and filters it understands; anything it cannot do (like patterns) is then checked here on what GitHub sends back. No regular expressions needed: pick "starts with", "whole word" and so on, and the pattern is made for you.</p>
+
+  <section class="box">
+    <h2>Where to look</h2>
+    <div class="line">
+      <select id="scope" aria-label="Where to look"></select>
+      <span id="siteWrap">on <select id="site" aria-label="Site"></select></span>
+      <span id="forksOfWrap">repository <input type="text" id="forksOf" placeholder="owner/name" aria-label="Repository whose forks to search"></span>
+      <span>sorted by <select id="sort" aria-label="Sort"></select></span>
+    </div>
+
+    <h2 style="margin-top:14px">Look for</h2>
+    <p class="muted" style="margin:0 0 6px">Every line must match.</p>
+    <div id="conds"></div>
+    <button type="button" class="secondary small" id="addCond">Add another line</button>
+
+    <h3>What will be searched</h3>
+    <div id="plan" class="muted">Add something to look for.</div>
+
+    <div class="line" style="margin-top:12px">
+      <button type="button" id="run">Search</button>
+      <button type="button" class="secondary" id="saveBtn">Save this search</button>
+      <span id="saveWrap" hidden><input type="text" id="saveName" placeholder="Name for this search" aria-label="Name for this search"> <button type="button" class="small" id="saveGo">Save</button></span>
+      <span id="saveMsg" class="muted"></span>
+    </div>
+  </section>
+
+  <section class="box" id="tester">
+    <h2>Test a pattern</h2>
+    <p class="muted" style="margin-top:0">Try a pattern on some sample text before searching. Paste a README, a description or a list of names.</p>
+    <div class="line">
+      <select id="tHow" aria-label="How to match"></select>
+      <input type="text" class="value" id="tValue" placeholder="what to look for" aria-label="What to look for">
+    </div>
+    <textarea id="tSample" aria-label="Sample text" placeholder="Paste sample text here"></textarea>
+    <div id="tResult" class="muted">The result shows here as you type.</div>
+  </section>
+
+  <section class="box">
+    <h2>Saved searches</h2>
+    <div id="savedList" class="muted">None yet.</div>
+  </section>
+
+  <div id="status" class="muted"></div>
+  <div class="line" id="exportBar" hidden>
+    <button type="button" class="secondary small" id="csv">Download spreadsheet (CSV)</button>
+    <button type="button" class="secondary small" id="md">Download report (Markdown)</button>
+  </div>
+  <div id="results"></div>
+  <div id="codeResults"></div>
+</main>
+<script src="policy.js"></script>
+<script src="hosts.js"></script>
+<script src="core.js"></script>
+<script src="searchlib.js"></script>
+<script src="export.js"></script>
+<script src="search.js"></script>
+</body>
+</html>

@@ -86,6 +86,10 @@ python3 -I ~/.claude/skills/fork-scout/scripts/build.py 2 4                     
 
 Picks can be numbers from your last list or `owner/repo` names. Every script that creates something previews first and only acts with `--confirm`.
 
+## Browser extension
+
+The same fork list and scan, right on GitHub's own pages, in Edge or Chrome: a floating panel on every repository page (it can roll up to its title bar or shrink to an icon), forks with ahead and behind counts, last commit date, stars, licence and whether they have commits of their own, a plain-language pattern search, release alerts, spreadsheet and Markdown exports, and optional AI review and forking behind the same safety gate. It works on github.com and on GitHub Enterprise sites you add, each with its own tokens. See [extension/README.md](extension/README.md) to load it.
+
 ## How the safety works
 
 Forks are written by strangers, so nothing from a fork is ever run, installed or imported. fork-scout only reads it.
@@ -104,14 +108,17 @@ Forking a public repo creates a public repo under your account. fork-scout says 
 
 ```
 skills/fork-scout/       the skill (SKILL.md and scripts)
+extension/               the browser extension (Edge, Chrome) and its tests
 tests/                   unit tests for the scan rules, the gate and the helpers
-assets/                  logo and social preview
+assets/                  logo, social preview and the extension icon designs
+docs/                    design notes (phase 2 plans)
 ```
 
 ## Development
 
 ```sh
 python3 -m unittest discover -s tests -v
+node --test extension/test/*.test.js
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: see [SECURITY.md](SECURITY.md).

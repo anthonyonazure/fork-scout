@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="fork-scout icon, design 1: a magnifying glass over a fork">
+  <title>fork-scout: lens over a fork</title>
+  <rect width="128" height="128" rx="28" fill="#0f172a"/>
+  <g fill="none" stroke="#2dd4bf" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 106 V82 C40 66 24 64 24 46"/>
+    <path d="M40 82 C40 70 58 68 62 58"/>
+  </g>
+  <circle cx="40" cy="106" r="9" fill="#2dd4bf"/>
+  <circle cx="24" cy="38" r="10" fill="#2dd4bf"/>
+  <g fill="none" stroke="#fbbf24" stroke-linecap="round">
+    <circle cx="78" cy="44" r="25" stroke-width="11"/>
+    <path d="M96 62 L114 80" stroke-width="15"/>
+  </g>
+  <circle cx="78" cy="44" r="9" fill="#2dd4bf"/>
+</svg>
