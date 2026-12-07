@@ -63,6 +63,8 @@ macArmyKnife is the exception: it builds, signs with your keychain and installs 
 
 ## 3. Deeper security scan of a repo or fork
 
+**Browser part built in 0.5.0.** As planned, plus: credentials files are read and flagged only when they hold something that looks real; the lookalike check covers only directly chosen dependencies (indirect ones in lock files were noisy); and important files too big to read are named in the result. The heavy part (whole-history secrets, every file, binary contents) is not built yet.
+
 **How it differs from today's scan.** Today's scan reads only the lines a fork added compared with the original, matches them against 33 tested patterns, and flags new workflow files, added binaries and files GitHub could not show. The extension sees only GitHub's comparison (large files are cut short) and cannot look up dependencies; the skill's `scan.py` adds a vulnerability lookup for newly added pinned dependencies, the gitleaks secret scanner and author context. The deeper scan looks at the whole repository and how it is built and installed, not just the latest changes, and works on a repo that is not a fork too.
 
 **What it would check.**

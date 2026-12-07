@@ -19,6 +19,15 @@
   const SYNC_READ_RE = new RegExp(`${R}/(contents/\\.github/workflows/${WF}|actions/workflows/${WF}(/runs\\?[\\w=&.-]*)?|`
     + `actions/runs/\\d{1,20}(/jobs)?|check-runs/\\d{1,20}/annotations|actions/variables/FORK_SCOUT_(AUTO|UPSTREAM)|`
     + `releases/latest|pulls\\?[\\w=&.:%/-]*)$`);
+  // The deeper scan reads a repository's file list and individual files by their content id (own pages only).
+  const DEEP_READ_RE = new RegExp(`${R}/git/(trees/[0-9a-f]{40}\\?recursive=1|blobs/[0-9a-f]{40})$`);
+  // The only outside services the extension calls besides GitHub and Anthropic: OSV (known vulnerabilities) and
+  // OpenSSF Scorecard. The background worker builds these addresses itself.
+  const OUTSIDE = [
+    ["POST", /^https:\/\/api\.osv\.dev\/v1\/querybatch$/],
+    ["GET", /^https:\/\/api\.osv\.dev\/v1\/vulns\/[A-Za-z0-9-]{3,60}$/],
+    ["GET", new RegExp(`^https://api\\.securityscorecards\\.dev/projects/github\\.com/${NAME}/${NAME}$`)],
+  ];
   const SYNC_WRITES = [
     ["PUT", new RegExp(`${R}/contents/\\.github/workflows/${WF}$`)],
     ["POST", new RegExp(`${R}/actions/workflows/${WF}/dispatches$`)],
@@ -34,7 +43,9 @@
   /** Read-only requests a GitHub page may ask for (the fork panel). */
   const isAllowedGet = (path) => ok(SCAN_RE, path);
   /** Read-only requests the extension's own pages may ask for: the panel's, plus search and README text. */
-  const isAllowedOwnPageGet = (path) => ok(SCAN_RE, path) || ok(SEARCH_RE, path) || ok(README_RE, path);
+  const isAllowedOwnPageGet = (path) => ok(SCAN_RE, path) || ok(SEARCH_RE, path) || ok(README_RE, path) || ok(DEEP_READ_RE, path);
+  /** A call to an outside service (OSV or OpenSSF Scorecard); never with credentials. */
+  const isOutside = (method, url) => typeof url === "string" && !url.includes("..") && OUTSIDE.some(([m, re]) => m === method && re.test(url));
   /** The single write the extension can make: forking a repo into the token owner's account. */
   const isForkPath = (path) => ok(FORK_RE, path);
   /** The release check made by the background worker itself (never on a page's behalf). */
@@ -56,7 +67,7 @@
   const modelOrDefault = (id) => (MODELS.some((m) => m.id === id) ? id : DEFAULT_MODEL);
   const AI_ENDPOINT = "https://api.anthropic.com/v1/messages";
 
-  const api = { isAllowedGet, isAllowedOwnPageGet, isForkPath, isReleasePath, isSyncRead, isSyncWrite, acceptFor, MODELS, DEFAULT_MODEL, modelOrDefault, AI_ENDPOINT };
+  const api = { isAllowedGet, isAllowedOwnPageGet, isOutside, isForkPath, isReleasePath, isSyncRead, isSyncWrite, acceptFor, MODELS, DEFAULT_MODEL, modelOrDefault, AI_ENDPOINT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ForkScoutPolicy = api;
 })(typeof self !== "undefined" ? self : this);

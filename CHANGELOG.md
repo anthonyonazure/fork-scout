@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added: browser extension 0.5.0, deep scan (phase 2, step 2, browser part).
+  - New "Deep scan" page for any repository or fork: the file list (compiled files, key and credentials files, minified code), install and build scripts, workflows in full, disguised code, dependencies from ten lock file formats checked against OSV, lookalike package names, and the OpenSSF Scorecard rating.
+  - OSV and OpenSSF Scorecard are the only outside services; the page says what each receives, and they are never asked for Enterprise sites or (unless allowed per scan) private repositories. The background worker builds those requests itself and sends no credentials.
+  - Report and spreadsheet downloads.
 - Added: browser extension 0.4.0, keep forks up to date (phase 2, step 1).
   - New "Keep forks up to date" page: the original's newest release, your branch's own commits and distance from it, and a pattern scan of what the release changed.
   - A short GitHub Actions workflow (`extension/workflows/`) does the git work in your fork: check for clashes, or bring the release in on a new branch and open a pull request. Merge (default) or replay. Your branch never changes until you merge. Clashes change nothing and list the files.
