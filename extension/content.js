@@ -35,8 +35,9 @@
     return n;
   };
 
-  // Design 1 of the icon (assets/icons/design-1.svg), drawn inline so no page rule can block an image file.
-  const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#0f172a"/><g fill="none" stroke="#2dd4bf" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M40 106 V82 C40 66 24 64 24 46"/><path d="M40 82 C40 70 58 68 62 58"/></g><circle cx="40" cy="106" r="9" fill="#2dd4bf"/><circle cx="24" cy="38" r="10" fill="#2dd4bf"/><g fill="none" stroke="#fbbf24" stroke-linecap="round"><circle cx="78" cy="44" r="25" stroke-width="11"/><path d="M96 62 L114 80" stroke-width="15"/></g><circle cx="78" cy="44" r="9" fill="#2dd4bf"/></svg>`;
+  // Design 3 of the icon (assets/icons/design-3.svg), drawn inline so no page rule can block an image file.
+  // Its gradient names are unusual so they cannot collide with anything else in the panel.
+  const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><radialGradient id="fsRadarBg" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#1e3a5f"/><stop offset="1" stop-color="#0b1220"/></radialGradient><linearGradient id="fsRadarSweep" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8" stop-opacity="0"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0.75"/></linearGradient></defs><circle cx="64" cy="64" r="60" fill="url(#fsRadarBg)" stroke="#38bdf8" stroke-width="6"/><circle cx="64" cy="64" r="36" fill="none" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="4"/><path d="M64 64 L64 4 A60 60 0 0 1 118 38 Z" fill="url(#fsRadarSweep)"/><g fill="none" stroke="#e0f2fe" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M52 100 V78 C52 66 36 64 36 50"/><path d="M52 78 C52 66 76 64 82 48"/></g><circle cx="52" cy="102" r="8" fill="#e0f2fe"/><circle cx="36" cy="44" r="9" fill="#e0f2fe"/><circle cx="84" cy="42" r="11" fill="#facc15"/></svg>`;
   const svg = (source, size) => {
     const node = document.importNode(new DOMParser().parseFromString(source, "image/svg+xml").documentElement, true);
     node.setAttribute("width", size);
@@ -72,9 +73,9 @@
             --okbg: #12261e; --okfg: #7ee2a8; --warnbg: #2d2a12; --warnfg: #e3b341; --badbg: #2c1618; --badfg: #ff8182; --copybg: #21262d; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
     [hidden] { display: none !important; }
-    .launcher { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 14px;
+    .launcher { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
                 background: transparent; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
-    .launcher svg { display: block; border-radius: 12px; }
+    .launcher svg { display: block; border-radius: 50%; }
     .launcher:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .launcher .count { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #fbbf24;
                        color: #0f172a; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }

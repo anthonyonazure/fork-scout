@@ -12,7 +12,7 @@
   - Release alerts: watch a repository and get a toolbar count (and optionally a notification) when the original project publishes a new release.
   - Spreadsheet (CSV) and Markdown exports of fork lists and search results; saved scans that rerun with one click.
   - AI review now shows exactly what will be sent (text, model, size, destination) before sending, and sends that stored request unchanged. The fork confirmation names the site, the account and the exact request.
-  - Three icon designs (`assets/icons/`), design 1 wired in.
+  - Three icon designs (`assets/icons/`); design 3 (a fork on a radar screen) is the toolbar and panel icon.
   - Tests: 123 JavaScript tests, including the real background worker run against a fake browser; CI now runs them.
 - Added: `docs/phase-2-plans.md` (design only): merging forks with commit picking and a licence check, syncing with the original's latest release, and a deeper security scan.
 - Added: bad-fork regression suite (`tests/test_bad_forks.py`) and `TEST-REPORT.md`.

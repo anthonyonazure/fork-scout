@@ -3,7 +3,7 @@
 # Needs rsvg-convert (librsvg) and ImageMagick's magick. Run from anywhere: sh assets/icons/build.sh
 # The extension uses the design named in CHOSEN; change it and re-run to switch.
 set -eu
-CHOSEN=1
+CHOSEN=3
 here=$(cd "$(dirname "$0")" && pwd)
 ext="$here/../../extension/icons"
 work=$(mktemp -d)
@@ -21,9 +21,9 @@ done
 mkdir -p "$ext"
 for s in 16 32 48 128; do cp "$here/design-$CHOSEN/icon-$s.png" "$ext/icon-$s.png"; done
 
-python3 -I - "$here" "$work" <<'PY'
+python3 -I - "$here" "$work" "$CHOSEN" <<'PY'
 import base64, sys
-here, work = sys.argv[1], sys.argv[2]
+here, work, chosen = sys.argv[1], sys.argv[2], int(sys.argv[3])
 names = {1: "Design 1: lens over a fork", 2: "Design 2: shielded fork", 3: "Design 3: fork radar"}
 def img(path, x, y, w, h):
     data = base64.b64encode(open(path, "rb").read()).decode()
@@ -35,7 +35,7 @@ out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{rowh * 3 +
        '<text x="30" y="76" font-size="15" fill="#475569">True sizes 128, 48, 32 and 16 pixels on a light and a dark toolbar, then the 16 pixel icon magnified four times.</text>']
 for i, d in enumerate((1, 2, 3)):
     top = 90 + i * rowh
-    out.append(f'<text x="30" y="{top + 34}" font-size="20" font-weight="bold" fill="#0f172a">{names[d]}{" (in the extension now)" if d == 1 else ""}</text>')
+    out.append(f'<text x="30" y="{top + 34}" font-size="20" font-weight="bold" fill="#0f172a">{names[d]}{" (in the extension now)" if d == chosen else ""}</text>')
     for j, (bg, label) in enumerate((("#f1f5f9", "light"), ("#202124", "dark"))):
         x0 = 30 + j * 520
         out.append(f'<rect x="{x0}" y="{top + 50}" width="500" height="220" rx="14" fill="{bg}"/>')
