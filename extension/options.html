@@ -4,44 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>fork-scout settings</title>
+<link rel="icon" href="icons/icon-32.png">
 <style>
-  :root { --bg: #fff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --accent: #4493f8; } }
-  body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 16px; }
-  h1 { font-size: 22px; } h2 { font-size: 16px; margin-top: 28px; }
-  p, label { color: var(--muted); }
-  input, select { width: 100%; box-sizing: border-box; padding: 8px; margin: 6px 0; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
-  button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
-  .box { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 16px; }
-  #saved { color: var(--accent); margin-left: 10px; }
+  :root { --bg: #fff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; --card: #f6f8fa; --warn: #7d4e00; --warnbg: #fff8c5; --bad: #a40e26; --good: #116329; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --accent: #4493f8; --card: #151b23; --warn: #e3b341; --warnbg: #2d2a12; --bad: #ff8182; --good: #7ee2a8; } }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px 60px; }
+  h1 { font-size: 22px; display: flex; gap: 10px; align-items: center; } h2 { font-size: 17px; margin-top: 32px; } h3 { font-size: 15px; margin: 12px 0 2px; }
+  p, .help { color: var(--muted); } .help { font-size: 13px; margin: 2px 0 10px; }
+  label { display: block; font-size: 14px; margin-top: 10px; }
+  label.check { display: flex; gap: 8px; align-items: flex-start; }
+  label.check input { width: auto; margin-top: 4px; }
+  input[type=text], input[type=password], select { width: 100%; padding: 8px; margin: 4px 0 2px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+  .box { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 16px 16px; margin: 12px 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .warn { background: var(--warnbg); color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .msg { margin-left: 10px; font-size: 14px; } .msg.err { color: var(--bad); } .msg.ok { color: var(--good); }
+  code { font-size: 13px; }
+  .bottom { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); margin-top: 24px; }
 </style>
 </head>
 <body>
-<h1>fork-scout settings</h1>
-<p>Everything works with nothing set up. These are optional extras, and each one is stored only in this browser.</p>
+<h1><img src="icons/icon-32.png" width="32" height="32" alt=""> fork-scout settings</h1>
+<p>On github.com everything works with nothing set up. Tokens, AI review and forking are optional extras. Everything here is stored only in this browser.</p>
 
-<h2>GitHub token for reading (optional)</h2>
+<h2>Sites</h2>
+<p>github.com is built in. Add your company's GitHub Enterprise site below to use fork-scout there too. Each site keeps its own tokens, which are sent only to that site.</p>
+<div id="sites"></div>
+
+<h2>Add a GitHub Enterprise site</h2>
 <div class="box">
-  <p>Without a token GitHub allows about 60 requests an hour, enough for small repos. A token raises that. Use a fine-grained token with <strong>read-only access to public repositories</strong>. Never use a token that can write here. Sent only to api.github.com.</p>
-  <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+  <label for="newHost">Site address</label>
+  <input id="newHost" type="text" autocomplete="off" spellcheck="false" placeholder="github.mycompany.com or mycompany.ghe.com">
+  <label for="newApi">API address (filled in for you; change it only if your site uses a different one)</label>
+  <input id="newApi" type="text" autocomplete="off" spellcheck="false" placeholder="https://github.mycompany.com/api/v3">
+  <p class="help">When you press Add, your browser asks to let fork-scout read and change data on that site. It needs this to show the fork panel on the site's pages and to read its API with your token. It never writes anything there unless you press Fork and confirm.</p>
+  <button id="add" type="button">Add site</button><span id="addMsg" class="msg"></span>
 </div>
 
 <h2>AI review (optional)</h2>
 <div class="box">
-  <p>Adds plain-English cards and a second opinion on each fork. <strong>This sends the fork's changed code to Anthropic</strong> using your own API key, and your key is billed for it. The scan always runs regardless, and a serious scan finding blocks copying whatever the AI says. When this is off, results are labelled "pattern scan only".</p>
+  <p>Adds plain-English cards and a second opinion on each fork. <strong>This sends the fork's changed code to Anthropic</strong> using your own API key, and your key is billed for it. Before anything is sent you see exactly what will go. The scan always runs regardless, and a serious scan finding blocks copying whatever the AI says. Each site has its own switch above; enterprise sites start with AI review off.</p>
   <label for="aikey">Anthropic API key</label>
   <input id="aikey" type="password" autocomplete="off" placeholder="sk-ant-...">
   <label for="model">Model</label>
   <select id="model"></select>
 </div>
 
-<h2>Forking (optional)</h2>
-<div class="box">
-  <p>Lets the results page create a <strong>public fork in your GitHub account</strong>, after a confirmation screen each time. This is the only thing the extension can write. It needs its own token that can create forks (a classic token with <code>public_repo</code> access works). Keep it separate from the reading token above.</p>
-  <input id="writetoken" type="password" autocomplete="off" placeholder="ghp_... or github_pat_...">
-</div>
-
-<p style="margin-top:24px"><button id="save">Save</button><span id="saved"></span></p>
+<div class="bottom"><button id="save" type="button">Save</button><span id="saved" class="msg"></span></div>
+<script src="hosts.js"></script>
 <script src="policy.js"></script>
 <script src="options.js"></script>
 </body>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="fork-scout icon, design 3: a radar finding forks">
+  <title>fork-scout: fork radar</title>
+  <defs>
+    <radialGradient id="g" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#1e3a5f"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </radialGradient>
+    <linearGradient id="w" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0.75"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="url(#g)" stroke="#38bdf8" stroke-width="6"/>
+  <circle cx="64" cy="64" r="36" fill="none" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="4"/>
+  <path d="M64 64 L64 4 A60 60 0 0 1 118 38 Z" fill="url(#w)"/>
+  <g fill="none" stroke="#e0f2fe" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 100 V78 C52 66 36 64 36 50"/>
+    <path d="M52 78 C52 66 76 64 82 48"/>
+  </g>
+  <circle cx="52" cy="102" r="8" fill="#e0f2fe"/>
+  <circle cx="36" cy="44" r="9" fill="#e0f2fe"/>
+  <circle cx="84" cy="42" r="11" fill="#facc15"/>
+</svg>

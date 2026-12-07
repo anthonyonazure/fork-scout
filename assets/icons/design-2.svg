@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="fork-scout icon, design 2: a fork inside a shield">
+  <title>fork-scout: shielded fork</title>
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 6 L114 24 V58 C114 90 92 112 64 122 C36 112 14 90 14 58 V24 Z" fill="url(#s)" stroke="#042f2e" stroke-width="4" stroke-linejoin="round"/>
+  <g fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 98 V72"/>
+    <path d="M64 72 C64 58 42 58 42 42"/>
+    <path d="M64 72 C64 58 86 58 86 42"/>
+  </g>
+  <circle cx="64" cy="98" r="9" fill="#ffffff"/>
+  <circle cx="42" cy="38" r="10" fill="#ffffff"/>
+  <circle cx="86" cy="38" r="10" fill="#fde047"/>
+</svg>

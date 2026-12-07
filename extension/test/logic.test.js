@@ -125,3 +125,35 @@ test("policy: unknown model falls back to the default", () => {
 test("policy: no fallback is requested for the model that has none", () => {
   assert.strictEqual(Policy.MODELS.find((m) => m.id === "claude-haiku-5-5").fallback, false);
 });
+
+// ---- request allowlist: search, README and release reads (0.3)
+test("policy: search and README reads are for the extension's own pages only", () => {
+  const own = ["/search/repositories?q=reddit%20in%3Aname%20fork%3Atrue&per_page=50", "/search/repositories?q=x&per_page=50&sort=stars",
+    "/search/code?q=subprocess%20language%3APython&per_page=30", "/repos/o/r/readme"];
+  for (const p of own) {
+    assert.ok(Policy.isAllowedOwnPageGet(p), p);
+    assert.ok(!Policy.isAllowedGet(p), p);
+  }
+  for (const p of ["/search/users?q=x", "/search/repositories?q=x&evil=1", "/search/repositories?q=a b", "/search/repositories?q=x#frag",
+    "/repos/o/r/readme/../../user", "/search/issues?q=x", "/repos/./r/readme"]) {
+    assert.ok(!Policy.isAllowedOwnPageGet(p), p);
+  }
+});
+test("policy: the release check has one exact shape", () => {
+  assert.ok(Policy.isReleasePath("/repos/o/r/releases/latest"));
+  for (const p of ["/repos/o/r/releases", "/repos/o/r/releases/1", "/repos/../r/releases/latest"]) assert.ok(!Policy.isReleasePath(p), p);
+});
+test("policy: code search asks for matched snippets", () => {
+  assert.strictEqual(Policy.acceptFor("/search/code?q=x"), "application/vnd.github.text-match+json");
+  assert.strictEqual(Policy.acceptFor("/repos/o/r"), "application/vnd.github+json");
+});
+
+// ---- AI request body (the preview shows this object's text, and it is sent unchanged)
+test("request body carries the built input unchanged", () => {
+  const built = Review.buildReviewInput({ forkName: "o/f", upstream: "o/r", cmp: cmp(), scan: cleanScan });
+  const body = Review.buildRequestBody({ model: "claude-opus-5-5", text: built.text, fallback: true });
+  assert.strictEqual(body.messages[0].content, built.text);
+  assert.strictEqual(body.system, Review.SYSTEM);
+  assert.strictEqual(body.fallbacks, "default");
+  assert.ok(!("fallbacks" in Review.buildRequestBody({ model: "claude-haiku-5-5", text: "x", fallback: false })));
+});

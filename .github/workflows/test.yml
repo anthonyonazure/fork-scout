@@ -18,3 +18,9 @@ jobs:
         run: python3 -m compileall -q skills tests
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v
+      # The browser extension's tests: scanner parity with Python, the copy gate, the request allowlist,
+      # sites and tokens, the background worker's routing, search, exports and release alerts. Node's built-in runner, no packages.
+      - name: Extension tests
+        run: |
+          node --version
+          node --test extension/test/*.test.js

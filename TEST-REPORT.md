@@ -27,3 +27,20 @@ The first run caught all 21 planted attacks and raised no false alarms, but expo
 ## What this does not prove
 
 Pattern matching finds known shapes. A clean result means "no red flags found", never "safe". A determined author can write something none of these rules anticipate.
+
+# Browser extension 0.3.0 checks
+
+Date: 2026-12-05. Automated suite: `node --test extension/test/*.test.js` (123 tests, run by CI).
+
+## What was tested
+
+- **Safety rules, against the real background worker** (`extension/test/background.test.js`, with a fake browser): a GitHub page's request always goes to that page's own site with that site's token, whatever site it names; Enterprise requests go to the Enterprise API with its own token; only the extension's own pages may name a site, and only one from the stored list; GitHub pages cannot fork, run the AI review, read the write token's account, search or read READMEs; the same read twice costs one request; a changed token never sees another token's remembered answers; the AI preview is byte for byte what is sent, and only once; Enterprise AI review is refused unless switched on for that site; forking uses the chosen site's write token after re-checking the fork; version 0.2 tokens are copied once and kept for rollback.
+- **Pure modules:** site and API address validation (https only, API on the site or its `api.` sub-site), repository name checks, the request allowlist, the fork list (untouched copies kept and hidden, last commit dates, licences), the panel's scan rules, the search builder and pattern helpers, CSV formula neutralising and Markdown escaping, saved scans and release alerts.
+- **Real Microsoft Edge 158, headless, against live github.com with no token:** the panel icon, scanning, the untouched copies switch, roll up, roll down, minimize, state remembered per site, "open by itself", moving inside a repo without rescanning, plain, Cmd and middle clicks on a fork, Settings, the results page, both downloads, saved scans, release watch, the search builder's generated query, the pattern tester and saved searches. GitHub's allowance was read before and after the reopen, in-repo navigation and results page steps.
+- **Result of the final run: 35 of 35 checks passed, no script errors, and the allowance did not move (24 before, 24 after) across the reopen, the in-repo move and the results page.** An earlier run showed one request per scan leaking: a fork far ahead of the original produced a 2.2 MB comparison, too big to remember. Comparisons are now trimmed to the fields fork-scout reads (1.25 MB for that one), with the scan fingerprint unchanged.
+- **Real clicks in Edge 158 on a separate test Mac:** adding an Enterprise site, the browser's permission prompt, and the resulting Settings state.
+- **File contents search:** the generated code search queries were run against GitHub and return results with snippets.
+
+## Not tested live
+
+An Enterprise site with a real token (so the panel on Enterprise repository pages), the toolbar button, release notifications, and actually creating a fork or sending an AI review.

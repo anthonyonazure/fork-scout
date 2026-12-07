@@ -1,4 +1,5 @@
 /* The AI review: what we send, and how we read the answer back. Pure functions, no network.
+ * The review is optional, off until the user adds their own key, and off by default for enterprise sites.
  * The AI is treated as an untrusted advisor. Its answer is parsed defensively, and it can only ever make a result
  * stricter, never override the scan (see gate() in scanlib.js). */
 (function (root) {
@@ -86,7 +87,17 @@
     return { ok: true, review: { summary: clip(o.summary, 600), why_better: clip(o.why_better, 800), catch: clip(o.catch, 800), verdict, concerns } };
   }
 
-  const api = { SYSTEM, VERDICTS, buildReviewInput, parseReview };
+  /**
+   * The exact request body sent to Anthropic. The preview screen shows this object's text, and the background
+   * worker stores it and later sends it unchanged, so what the user reads is byte for byte what is sent.
+   */
+  function buildRequestBody({ model, text, fallback }) {
+    const body = { model, max_tokens: 16000, output_config: { effort: "medium" }, system: SYSTEM, messages: [{ role: "user", content: text }] };
+    if (fallback) body.fallbacks = "default";
+    return body;
+  }
+
+  const api = { SYSTEM, VERDICTS, buildReviewInput, parseReview, buildRequestBody };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ForkScoutReview = api;
 })(typeof self !== "undefined" ? self : this);
