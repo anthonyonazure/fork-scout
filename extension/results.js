@@ -117,7 +117,10 @@
     forkBtn.disabled = blocked || !!row.forkedUrl || !!row.forkBusy;
     forkBtn.title = blocked ? "Blocked: the scan found serious flags" : cc().canFork ? `Create a fork in your account on ${current.site} (asks first)` : "Add a fork token in Settings to turn this on";
     forkBtn.addEventListener("click", () => (cc().canFork ? startFork(row) : chrome.runtime.openOptionsPage()));
-    actions.append(aiBtn, forkBtn);
+    const deepBtn = btn("Deep scan", "secondary");
+    deepBtn.title = "Look at this whole fork, not just what it changed: install scripts, workflows, dependencies and more";
+    deepBtn.addEventListener("click", () => { location.href = "deep.html?" + new URLSearchParams({ site: current.site, repo: f.full_name }); });
+    actions.append(aiBtn, deepBtn, forkBtn);
     if (row.forkedUrl) actions.append(el("span", { class: "good" }, "Created: "), link(row.forkedUrl, row.forkedName));
     if (row.forkError) actions.append(el("span", { class: "err" }, row.forkError));
     c.append(actions);
@@ -423,6 +426,7 @@
   $("form").addEventListener("submit", (e) => { e.preventDefault(); load(siteId(), $("repo").value); });
   $("site").addEventListener("change", () => refreshCaps($("site").value));
   $("settings").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("deepBtn").addEventListener("click", () => { const q = new URLSearchParams({ site: current ? current.site : siteId() }); if (current) q.set("repo", current.owner + "/" + current.repo); location.href = "deep.html?" + q; });
   $("syncBtn").addEventListener("click", () => { location.href = `sync.html?${new URLSearchParams({ site: current ? current.site : siteId() })}`; });
   $("searchBtn").addEventListener("click", () => {
     const q = new URLSearchParams({ site: current ? current.site : siteId() });

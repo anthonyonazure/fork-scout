@@ -465,6 +465,46 @@ async function syncRunStatus(msg, site) {
   return { ok: true, run: await runResult(site, msg.repo, run, auth) };
 }
 
+// ---------------------------------------------------------------- outside services for the deeper scan (phase 2)
+// OSV (known vulnerabilities in packages) and OpenSSF Scorecard (security practice ratings). The page says what it
+// wants; this worker builds the address and the body itself, sends no credentials, and refuses for enterprise sites
+// (company code details never leave) and for private repositories unless the user allowed it for that scan.
+
+async function outside(msg, site) {
+  if (site.id !== Hosts.GITHUB_ID) return { ok: false, error: `Outside lookups are off for ${site.id}, so details of that site's code never leave it.` };
+  if (!Hosts.isRepoName(msg.repo)) return { ok: false, error: "Not a repository name." };
+  const info = await github(site, `/repos/${msg.repo}`);
+  if (!info.ok) return info;
+  if (info.data.private && msg.allowPrivate !== true) return { ok: false, error: "This repository is private, so nothing about it is sent to outside services unless you allow it for this scan." };
+  let method = "GET";
+  let url;
+  let body;
+  if (msg.kind === "osv-batch") {
+    const qs = Array.isArray(msg.queries) ? msg.queries.slice(0, 1000) : [];
+    const ok = (s) => typeof s === "string" && s.length > 0 && s.length <= 214 && /^[\w@./:+~-]+$/.test(s);
+    const queries = qs.filter((q) => q && q.package && ok(q.package.name) && ok(q.package.ecosystem) && ok(q.version))
+      .map((q) => ({ package: { name: q.package.name, ecosystem: q.package.ecosystem }, version: q.version }));
+    if (!queries.length) return { ok: true, data: { results: [] } };
+    method = "POST";
+    url = "https://api.osv.dev/v1/querybatch";
+    body = JSON.stringify({ queries });
+  } else if (msg.kind === "osv-vuln" && typeof msg.id === "string" && /^[A-Za-z0-9-]{3,60}$/.test(msg.id)) {
+    url = `https://api.osv.dev/v1/vulns/${msg.id}`;
+  } else if (msg.kind === "scorecard") {
+    url = `https://api.securityscorecards.dev/projects/github.com/${info.data.full_name}`;
+  } else return { ok: false, error: "Unknown lookup." };
+  if (!Policy.isOutside(method, url)) return { ok: false, error: "That request is not allowed." };
+  let res;
+  try {
+    res = await fetch(url, { method, body, credentials: "omit", headers: body ? { "Content-Type": "application/json" } : {} });
+  } catch (e) {
+    return { ok: false, error: `Could not reach ${new URL(url).host}.` };
+  }
+  if (res.status === 404) return { ok: false, notFound: true, error: msg.kind === "scorecard" ? "OpenSSF Scorecard has no rating for this repository yet." : "Not found." };
+  if (!res.ok) return { ok: false, error: `${new URL(url).host} answered ${res.status}.` };
+  try { return { ok: true, data: await res.json() }; } catch (e) { return { ok: false, error: `${new URL(url).host} sent an answer fork-scout could not read.` }; }
+}
+
 // ---------------------------------------------------------------- the panel on enterprise sites
 
 /** Registers the page panel on every enterprise site whose permission the user granted. */
@@ -671,6 +711,7 @@ const handlers = {
     await chrome.storage.local.set({ notifyReleases: msg.on === true });
     return { ok: true };
   },
+  "outside": (msg, { site }) => outside(msg, site),
   "sync-status": (msg, { site }) => syncStatus(msg, site),
   "sync-plan": (msg, { site }) => syncPlan(msg, site),
   "sync-run": (msg, { site }) => syncRun(msg, site),
@@ -686,7 +727,7 @@ const handlers = {
 };
 const OWN_PAGE_ONLY = new Set(["capabilities", "whoami", "ai-preview", "ai-review", "fork-create", "settings-changed",
   "watch-list", "watch-add", "watch-remove", "watch-seen", "watch-check", "watch-notify",
-  "sync-status", "sync-plan", "sync-run", "sync-run-status"]);
+  "sync-status", "sync-plan", "sync-run", "sync-run-status", "outside"]);
 const NO_SITE_NEEDED = new Set(["rules", "open-options", "settings-changed", "watch-list", "watch-check", "watch-notify"]);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

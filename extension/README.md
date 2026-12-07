@@ -1,4 +1,4 @@
-# fork-scout browser extension (version 0.4.0)
+# fork-scout browser extension (version 0.5.0)
 
 Shows the forks of a GitHub repository worth copying, right on the repository's page, with a safety scan of what each fork changed. Works on github.com and on GitHub Enterprise sites you add. Runs in Microsoft Edge and Google Chrome (and other Chromium browsers).
 
@@ -17,6 +17,19 @@ Shows the forks of a GitHub repository worth copying, right on the repository's 
 - **Full results page** (toolbar button, or "Full results" in the panel): AI review, forking, spreadsheet (CSV) and Markdown exports, saved scans you can rerun, and release alerts.
 - **Pattern search.** A plain-language form that builds a search across repositories and forks: name, description, README text, topics, language, stars, last updated and file contents. Choose "has all of these words", "starts with", "whole word" and so on, and the pattern is made for you (or write your own regular expression). It shows the GitHub query it will run, explains what is checked afterwards, tests patterns on sample text with the matches marked, and saves searches.
 - **Release alerts.** Watch a repository; when the original project behind it (for a fork, the project it was forked from) publishes a new release, the toolbar icon shows a count, and optionally a notification. Checked every 6 hours with one small request per project.
+
+## Deep scan (0.5.0)
+
+The **Deep scan** page (a button on the results page, and on each fork's card) looks at a whole repository as it is now, not just what a fork changed:
+
+- **The list of files**: compiled files, files named like private keys, credentials files (read, and flagged only when they hold something that looks real), and minified code in source folders.
+- **Install and build scripts**: npm `preinstall`, `install`, `postinstall` and `prepare`, `setup.py` hooks and top-level commands, in-tree Python build backends, Rust `build.rs`, native addons, Composer hooks, read in full through the shared scan rules.
+- **GitHub Actions workflows**, read in full: privileged `pull_request_target` workflows that check out a pull request's code, trusting another run's files, self-hosted runners, `write-all`, missing permissions, actions pinned to a tag instead of a commit, and secrets handed to third-party actions, on top of the shared rules.
+- **Minified or disguised code** in the largest source files: packed code, very long lines, large encoded blobs, heavy escaping.
+- **Dependencies**: exact versions from npm, Yarn, pnpm, pip, Pipenv, Poetry, Cargo, Go, Bundler and Composer lock files, checked against **OSV** for known vulnerabilities (with severity); directly chosen dependencies checked for **lookalike names** of popular packages.
+- **OpenSSF Scorecard**: the project's security practice rating, with the checks that matter most here.
+
+It reads the file list plus up to 12 files without a token (40 with one), and says which important files were too big or not read. OSV and Scorecard are the only outside services; the page says what each receives (dependency names and versions; the repository name). They are never asked for Enterprise sites, and for private repositories only when you tick a box for that scan. Results download as a report or a spreadsheet. Not covered here: secrets in older history, every file's contents, and what binaries contain, which need a copy of the whole repository.
 
 ## Keep forks up to date (0.4.0)
 

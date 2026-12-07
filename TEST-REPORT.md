@@ -56,3 +56,15 @@ Date: 2026-12-07. Automated suite: 154 tests, run by CI.
 - **Read only, on a real fork**: the page correctly reported that `anthonyonazure/vorssaint-utils` branch `mak/main` already includes Vorssaint's newest release, and made no write requests.
 
 Not run live: the daily scheduled run itself (it fires once a day; its condition and inputs were checked by the workflow checker), and replay mode on GitHub (covered by the local tests).
+
+# Browser extension 0.5.0 checks: deep scan (browser part)
+
+Date: 2026-12-07. Automated suite: 170 tests, run by CI.
+
+- **What it reads** (`extension/test/deepscan.test.js`): compiled files, key and credentials files, and minified code are found from the file list; workflows are read first, then install files and lock files, within the budget; big lock files are still read, and important files too big to read are named.
+- **What it finds**: privileged workflows that check out strangers' code, trusting another run's files, self-hosted runners, write-all, missing permissions, tag-pinned actions and secrets handed to third parties; npm lifecycle scripts (serious when they reach the network), setup.py hooks, in-tree build backends, Rust and native builds, Composer hooks; packed code, very long lines, encoded blobs and heavy escaping; credentials files only when they hold something that looks real, without repeating the value.
+- **Dependencies**: exact versions from ten lock file formats (npm, Yarn, pnpm, pip, Pipenv, Poetry, Cargo, Go, Bundler, Composer); lookalike names one letter from a popular package, never flagging a popular package itself; OSV answers matched back to the right dependency, with severity from the advisory; Scorecard checks that matter most.
+- **Requests**: file list and file reads only from the extension's own pages; outside calls limited to three exact shapes, built by the background worker, never with credentials, never for Enterprise sites, and never for private repositories unless allowed for that scan.
+- **Live, read only, in headless Microsoft Edge**: fork-scout itself (clean), slugify (workflow pins, missing permissions, Scorecard 4.5), OWASP NodeGoat (Scorecard 3.3), and snyk-labs/nodejs-goof, a deliberately vulnerable demo app (980 dependencies read from a 778 KB lock file, 326 known vulnerabilities reported by OSV, the first 40 listed with severity). No script errors. These runs led to three fixes: quieter rules on whole application files, credentials files judged by content not name, and lock files up to 4 MB.
+
+Not covered by the browser part: secrets in older history, every file's contents, and binary contents.
