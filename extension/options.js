@@ -20,6 +20,8 @@ function siteCard(site) {
   read.value = t.read || "";
   const write = el("input", { type: "password", autocomplete: "off", "data-k": "write", placeholder: "only if you want the Fork button" });
   write.value = t.write || "";
+  const sync = el("input", { type: "password", autocomplete: "off", "data-k": "sync", placeholder: "only if you want to keep your forks up to date" });
+  sync.value = t.sync || "";
   const auto = el("input", { type: "checkbox", "data-k": "autoOpen" });
   auto.checked = site.autoOpen;
   const ai = el("input", { type: "checkbox", "data-k": "aiAllowed" });
@@ -32,7 +34,9 @@ function siteCard(site) {
       ? "This site refuses requests without a token. Use one that can only read repositories (a fine-grained token with read-only Contents and Metadata, or a classic token with the repo scope if your site has no fine-grained tokens)."
       : "Without a token GitHub allows about 60 requests an hour, enough for a few repos. A token raises that to 5,000. Use a fine-grained token with read-only access to public repositories. Never use a token that can write here."),
     el("label", {}, "Token for forking (optional)", write),
-    el("div", { class: "help" }, "Lets the full results page create a fork in your account on this site, after a confirmation screen each time. This is the only thing fork-scout can write. Keep it separate from the reading token."),
+    el("div", { class: "help" }, "Lets the full results page create a fork in your account on this site, after a confirmation screen each time. Keep it separate from the reading token."),
+    el("label", {}, "Token for keeping your forks up to date (optional)", sync),
+    el("div", { class: "help" }, "Lets the \"Keep forks up to date\" page add its small sync workflow to a fork of yours, start it, turn on its daily check, and open the pull request it prepares, each after a confirmation screen. Use a fine-grained token limited to the forks you choose, with read and write access to Contents, Workflows, Actions, Variables and Pull requests (a classic token needs the repo and workflow scopes). It is only ever sent to this site."),
     el("label", { class: "check" }, auto, el("span", {}, "Open the fork panel by itself on every repository page on this site")),
     el("div", { class: "help" }, "It scans only while the panel is open and the repository changes, remembers answers for 10 minutes, and pauses itself when the hourly allowance runs low. Rolling the panel up or minimizing it is remembered for this site."),
     el("label", { class: "check" }, ai, el("span", {}, "Allow AI review of code from this site")));
@@ -92,7 +96,8 @@ function collect() {
     site.aiAllowed = get("aiAllowed").checked;
     const read = get("read").value.trim();
     const write = get("write").value.trim();
-    if (read || write) tokens[id] = { read, write }; else delete tokens[id];
+    const sync = get("sync").value.trim();
+    if (read || write || sync) tokens[id] = { read, write, sync }; else delete tokens[id];
   }
 }
 

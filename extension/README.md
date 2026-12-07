@@ -1,4 +1,4 @@
-# fork-scout browser extension (version 0.3.0)
+# fork-scout browser extension (version 0.4.0)
 
 Shows the forks of a GitHub repository worth copying, right on the repository's page, with a safety scan of what each fork changed. Works on github.com and on GitHub Enterprise sites you add. Runs in Microsoft Edge and Google Chrome (and other Chromium browsers).
 
@@ -17,6 +17,19 @@ Shows the forks of a GitHub repository worth copying, right on the repository's 
 - **Full results page** (toolbar button, or "Full results" in the panel): AI review, forking, spreadsheet (CSV) and Markdown exports, saved scans you can rerun, and release alerts.
 - **Pattern search.** A plain-language form that builds a search across repositories and forks: name, description, README text, topics, language, stars, last updated and file contents. Choose "has all of these words", "starts with", "whole word" and so on, and the pattern is made for you (or write your own regular expression). It shows the GitHub query it will run, explains what is checked afterwards, tests patterns on sample text with the matches marked, and saves searches.
 - **Release alerts.** Watch a repository; when the original project behind it (for a fork, the project it was forked from) publishes a new release, the toolbar icon shows a count, and optionally a notification. Checked every 6 hours with one small request per project.
+
+## Keep forks up to date (0.4.0)
+
+The **Keep forks up to date** page (a button on the results page, or "Keep up to date" next to a watched fork) brings the original project's newest release into one of your forks while keeping your own changes.
+
+- It shows the original's newest release, how many commits of your own your branch has and how far behind the release it is, and a pattern scan of what the release changed since your fork's starting point.
+- A browser extension cannot run git, so a short GitHub Actions workflow in your fork does the work (`workflows/fork-scout-sync.yml` with `workflows/sync.sh` inside it). **Set up** adds that one file to your fork's default branch, after showing it in full.
+- **Check for clashes** runs it without pushing anything. **Update now** brings the release in on a new branch, `fork-scout/sync-<release>`, and opens a pull request into your branch. Your branch never changes until you merge that pull request. **Merge** mode (the default) merges the release in, like a normal "merge upstream", keeping history intact; **replay** re-applies your commits on top of the release on the new branch.
+- On a clash nothing changes; the page lists the files that clash and the run is marked failed on GitHub so you are notified.
+- New repositories do not let workflows open pull requests. Then the workflow leaves the branch ready and the page offers **Open the pull request**, which opens it with your token.
+- A daily switch sets the repository variable `FORK_SCOUT_AUTO`; then the workflow checks once a day and opens a pull request when a new release is out. It never merges by itself.
+- Every change (adding the file, starting a run, turning the workflow on, the daily switch, opening the pull request) is built by the background worker, shown in full with the exact request, stored, and sent unchanged after you confirm. It needs a separate per-site **token for keeping your forks up to date** (fine-grained: Contents, Workflows, Actions, Variables and Pull requests, read and write, on the forks you choose).
+- Optional: a `FORK_SCOUT_TOKEN` secret in the fork lets the workflow push releases that change workflow files, and makes your own checks run on its pull requests (GitHub does not start them for pull requests opened by its built-in token).
 
 ## Sites and tokens
 

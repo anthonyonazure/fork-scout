@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added: browser extension 0.4.0, keep forks up to date (phase 2, step 1).
+  - New "Keep forks up to date" page: the original's newest release, your branch's own commits and distance from it, and a pattern scan of what the release changed.
+  - A short GitHub Actions workflow (`extension/workflows/`) does the git work in your fork: check for clashes, or bring the release in on a new branch and open a pull request. Merge (default) or replay. Your branch never changes until you merge. Clashes change nothing and list the files.
+  - Optional daily check through the `FORK_SCOUT_AUTO` repository variable; it opens pull requests and never merges.
+  - Every change is shown in full and sent unchanged after confirmation, with a new per-site token for keeping forks up to date.
+  - Tested against local fixture repositories under bash 3.2 and 5, started the way GitHub Actions starts it, and live on GitHub in a private test repository.
 - Added: browser extension 0.3.0.
   - Works on GitHub Enterprise sites as well as github.com. Add a site in Settings (the API address is filled in); each site has its own reading and forking tokens, its own "open by itself" switch and its own AI review switch, which starts off for Enterprise sites.
   - The page panel appears on every page inside a repository, can open by itself, rolls up to its title bar or shrinks to a floating icon, and remembers that per site. It scans only while open and when the repository changes, and pauses when GitHub's hourly allowance runs low.

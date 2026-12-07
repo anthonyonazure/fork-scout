@@ -44,3 +44,15 @@ Date: 2026-12-05. Automated suite: `node --test extension/test/*.test.js` (123 t
 ## Not tested live
 
 An Enterprise site with a real token (so the panel on Enterprise repository pages), the toolbar button, release notifications, and actually creating a fork or sending an AI review.
+
+# Browser extension 0.4.0 checks: keep forks up to date
+
+Date: 2026-12-07. Automated suite: 154 tests, run by CI.
+
+- **The sync script against real git repositories** (`extension/test/sync-script.test.js`): an "original" with three releases, a "fork" with its own change, and a checkout like the one GitHub Actions makes. Each case runs under every bash found (3.2 on macOS, 5 in CI), started exactly the way GitHub Actions starts a step (with stop-on-error on). A check finds no clash and pushes nothing; an update pushes a new branch with the release and the fork's change and leaves the fork's branch where it was; replay puts the fork's commits on top; a clash changes nothing, lists the file and fails the run; a branch that already has the release is reported up to date; unsafe tags, modes, names and branches are refused before anything happens.
+- **The workflow file as installed**: it parses as YAML, its run block is the script byte for byte, nothing from GitHub is pasted into its text, the checkout action is pinned to a commit, and GitHub's workflow checker accepts it (where installed).
+- **The background worker** (fake browser): the status card's numbers, the release scan, the sync token, refusals from GitHub pages, a setup plan that shows the exact file and sends exactly that once, refusing to overwrite someone else's file or to act without push access, starting a run with a request id and following it to its result, turning a switched-off workflow on, the daily switch, and opening a pull request only for a fork-scout branch.
+- **Live on GitHub** in a private test repository (`anthonyonazure/fork-scout-sync-test`, following `sindresorhus/slugify`): a clean check, a clash check that listed `index.js` and failed the run, an update that pushed `fork-scout/sync-v4.0.1`, the "workflows may not open pull requests" case, the extension then opening the pull request with its token, the "pull request already open" case, and the daily switch on and off. Driven through the extension page in headless Microsoft Edge: 13 of 13 checks passed, no script errors.
+- **Read only, on a real fork**: the page correctly reported that `anthonyonazure/vorssaint-utils` branch `mak/main` already includes Vorssaint's newest release, and made no write requests.
+
+Not run live: the daily scheduled run itself (it fires once a day; its condition and inputs were checked by the workflow checker), and replay mode on GitHub (covered by the local tests).

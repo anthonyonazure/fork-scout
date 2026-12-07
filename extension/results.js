@@ -371,13 +371,16 @@
       seen.addEventListener("click", async () => { await send({ type: "watch-seen", site: w.site, repo: w.repo }); drawAlerts(); });
       const stop = btn("Stop watching");
       stop.addEventListener("click", async () => { await send({ type: "watch-remove", site: w.site, repo: w.repo }); drawAlerts(); });
+      const keep = btn("Keep up to date");
+      keep.hidden = w.repo === w.upstream; // only a fork has an original to follow
+      keep.addEventListener("click", () => { location.href = `sync.html?${new URLSearchParams({ site: w.site, repo: w.repo })}`; });
       return el("div", { class: "item" },
         w.unseen ? el("span", { class: "badge check" }, "New release") : null,
         el("strong", {}, w.repo === w.upstream ? w.repo : `${w.upstream}`),
         el("span", { class: "muted" }, w.repo === w.upstream ? "" : `(original of your ${w.repo})`),
         el("span", {}, "Latest: ", release),
         w.lastError ? el("span", { class: "err" }, w.lastError) : null,
-        el("span", { class: "grow" }), seen, stop);
+        el("span", { class: "grow" }), keep, seen, stop);
     }));
   }
 
@@ -420,6 +423,7 @@
   $("form").addEventListener("submit", (e) => { e.preventDefault(); load(siteId(), $("repo").value); });
   $("site").addEventListener("change", () => refreshCaps($("site").value));
   $("settings").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("syncBtn").addEventListener("click", () => { location.href = `sync.html?${new URLSearchParams({ site: current ? current.site : siteId() })}`; });
   $("searchBtn").addEventListener("click", () => {
     const q = new URLSearchParams({ site: current ? current.site : siteId() });
     if (current) q.set("forksOf", `${current.owner}/${current.repo}`);
