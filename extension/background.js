@@ -3,8 +3,9 @@
  *   A request from a GitHub page is routed to the site that page is on; the page cannot name another site.
  *   Only the extension's own pages may name a site, and only one from the stored list.
  * - GitHub reads are limited to the address shapes in policy.js, and answers are remembered (cache.js) to save requests.
- * - The one GitHub write (forking), the AI call and anything that uses a write token are accepted only from this
- *   extension's own pages, never from a GitHub page.
+ * - Every GitHub write (forking, and the few exact requests that set up and start the sync and combine workflows in the
+ *   user's own fork), the AI call, the outside lookups and anything that uses a write or sync token are accepted only
+ *   from this extension's own pages, never from a GitHub page, and each is shown to the user and confirmed first.
  * - Keys never leave this file: pages ask for an action and get a result back. */
 importScripts("scanlib.js", "policy.js", "review.js", "hosts.js", "cache.js", "watch.js", "synclib.js", "combinelib.js");
 
@@ -528,7 +529,9 @@ async function combineStatus(msg, site) {
     for (const name of candidates) {
       const r = await syncGet(site, `/repos/${name}`, "sync");
       if (!r.ok) continue;
-      let follows = (r.data.parent && r.data.parent.full_name === original) || (r.data.source && r.data.source.full_name === original);
+      // Only a direct fork: the workflow starts from the destination's parent, so a fork of a fork would start from
+      // a different project than the one shown and scanned here.
+      let follows = !!(r.data.parent && r.data.parent.full_name === original);
       if (!follows) { // a standalone repository can follow the original through its FORK_SCOUT_UPSTREAM variable
         const v = await syncGet(site, `/repos/${r.data.full_name}/actions/variables/FORK_SCOUT_UPSTREAM`, "sync");
         follows = v.ok && v.data && v.data.value === original;
