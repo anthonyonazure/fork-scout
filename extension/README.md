@@ -66,12 +66,13 @@ github.com is built in. To add a GitHub Enterprise site, type its address in Set
 | Nothing set up (github.com) | Nothing | The panel, the scan, search. GitHub allows about 60 requests an hour without a token, so a scan looks at up to 12 forks |
 | Reading token | A read-only token for the site (required on Enterprise sites, which refuse anonymous requests) | 5,000 requests an hour on github.com, up to 30 forks a scan, file contents search |
 | AI review | Your own Anthropic API key, and AI review allowed for that site (on for github.com, **off by default for Enterprise sites**) | A plain-English summary and second opinion per fork. **Sends the fork's changed code to Anthropic; your key is billed.** Before anything is sent you see the exact text, model, size and destination |
-| Forking | A separate token that can create forks on that site | A "Fork a copy" button, behind a confirmation screen every time |
+| Forking | A separate token that can create forks on that site | A "Fork a copy" button, and "Fork the original" on the combine page, behind a confirmation screen every time |
+| Keeping forks up to date | A third token, limited to your own forks (Contents, Workflows, Actions, Variables and Pull requests, read and write) | The Keep forks up to date and Combine forks pages: adding their workflow to your fork, starting it, and their daily switch, each confirmed first |
 
 ## Safety design
 
 - **The scan is never optional.** A serious finding blocks forking whatever the AI says. Medium findings and AI "concerns" need you to tick an acceptance box. The AI can only make the outcome stricter.
-- **Every write asks first, every time.** The only write is forking. Its confirmation names the site, your account there, the exact request (`POST .../repos/<fork>/forks` with `default_branch_only`), what it creates, the visibility, the licence, and the scan and AI results.
+- **Every write asks first, every time.** The writes are: forking (its confirmation names the site, your account there, the exact request, what it creates, the visibility, the licence, and the scan and AI results), and in your own fork only, adding the sync or combine workflow file, starting it, turning it on, setting the daily switch, and opening the pull request the sync workflow prepared. Each is shown in full with the exact request and sent unchanged after you confirm. All are listed as exact request shapes in `policy.js`.
 - **The AI review shows what it sends.** The preview is built and stored by the background worker, and the send uses that stored request unchanged, so what you read is exactly what goes out. It is used once.
 - **Tokens stay with their site.** A request from a GitHub page goes to the site that page is on, whatever it asks for. Only the extension's own pages may name a site, and only one from your list. API addresses must be on the site itself (or its `api.` sub-site), over https.
 - **Least reach.** GitHub pages may ask only for a short list of read requests (`policy.js`); search and README reads are for the extension's own pages; forking, the AI call and anything using a write token are refused from GitHub pages. The page script never touches stored tokens.
@@ -81,7 +82,7 @@ github.com is built in. To add a GitHub Enterprise site, type its address in Set
 
 ## Not in the extension
 
-Combining several forks into one, replaying your changes on a new upstream release, the private one-commit snapshot, and the independent Claude Code reviewer stay in the skill (or are planned; see `docs/phase-2-plans.md`).
+The private one-commit snapshot and the independent Claude Code reviewer stay in the skill. Still planned (see `docs/phase-2-plans.md`): the deep scan's heavy part (secrets in older history, every file, binary contents), and combining into an Enterprise site, which waits on licence and company policy questions.
 
 ## Notes for reviewers
 
