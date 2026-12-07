@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added: browser extension 0.6.0, combine forks (phase 2, step 3).
+  - Tick forks on the results page and copy their changes, whole or as chosen commits, onto one new branch of your own fork, starting from the original's newest code. Clashes are left out, authors are kept, and a provenance file records every copied commit.
+  - Licence check against the original's licence, with blocks that need explicit acceptance; an original without a licence cannot be combined into.
+  - Every pick is re-read before starting, pinned to the commit shown, and scanned as it will be copied (chosen commits one by one).
+  - A short workflow in your fork does the copying with GitHub's built-in token only; no pull request is opened with your account. Enterprise destinations are refused for now.
 - Added: browser extension 0.5.0, deep scan (phase 2, step 2, browser part).
   - New "Deep scan" page for any repository or fork: the file list (compiled files, key and credentials files, minified code), install and build scripts, workflows in full, disguised code, dependencies from ten lock file formats checked against OSV, lookalike package names, and the OpenSSF Scorecard rating.
   - OSV and OpenSSF Scorecard are the only outside services; the page says what each receives, and they are never asked for Enterprise sites or (unless allowed per scan) private repositories. The background worker builds those requests itself and sends no credentials.

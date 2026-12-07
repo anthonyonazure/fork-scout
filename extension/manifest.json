@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "fork-scout",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Find the forks of a GitHub repo worth copying, with a safety scan. Works on github.com and GitHub Enterprise. Tokens, AI review and forking are optional.",
   "permissions": ["storage", "activeTab", "scripting", "alarms", "notifications"],
   "host_permissions": ["https://api.github.com/*", "https://api.anthropic.com/*", "https://api.osv.dev/*", "https://api.securityscorecards.dev/*"],

@@ -1,0 +1,63 @@
+# fork-scout-combine-workflow version 1
+# Added by the fork-scout browser extension. Copies chosen changes from other people's forks onto one new branch of
+# this fork, fork-scout/combine-<id>, starting from the original project's newest code. Each fork is fetched at the
+# exact commit fork-scout scanned, authors are kept, clashing changes are left out, and FORK-SCOUT-PROVENANCE.md records
+# where every change came from. It never changes your other branches, and it runs only when fork-scout starts it.
+# It uses only GitHub's built-in token on purpose: pushes made with it do not start your other workflows, so copied
+# commits are not run by your checks (with your secrets) until you choose to open a pull request.
+name: fork-scout combine
+run-name: "fork-scout combine ${{ inputs.request_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      picks:
+        description: "Set by fork-scout: the forks and commits to copy, each pinned to a scanned commit"
+        required: true
+      base:
+        description: "The original project's branch to start from (empty means its default branch)"
+        required: false
+        default: ""
+      target:
+        description: "The new branch, fork-scout/combine-<id>"
+        required: true
+      dry_run:
+        description: "true only reports what would apply; false pushes the branch and opens a pull request"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      request_id:
+        description: "Set by fork-scout so it can find this run"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: fork-scout-combine
+  cancel-in-progress: false
+
+jobs:
+  combine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # pinned to a commit, not a tag the author can move (v7.0.1)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          token: ${{ github.token }}
+      - name: Copy the chosen changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM: ${{ vars.FORK_SCOUT_UPSTREAM }}
+          PICKS: ${{ inputs.picks }}
+          BASE: ${{ inputs.base }}
+          TARGET: ${{ inputs.target }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        shell: bash
+        run: |
+          __COMBINE_SCRIPT__

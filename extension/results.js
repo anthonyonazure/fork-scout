@@ -14,6 +14,13 @@
   let current = null; // { site, web, owner, repo, rows, counts, done, seq }
   let cards = new Map();
   let showUntouched = false;
+  let combinePicks = new Set(); // forks ticked for combining
+  function drawCombineButton() {
+    const b = $("combineBtn");
+    b.textContent = `Combine selected (${combinePicks.size})...`;
+    b.disabled = combinePicks.size === 0;
+    b.title = combinePicks.size ? "Copy the chosen forks' changes onto one new branch of your own fork" : "Tick the forks to combine first";
+  }
   let seq = 0;
 
   const el = (tag, props = {}, ...kids) => {
@@ -89,6 +96,11 @@
     if (lic.differs) head.append(el("span", { class: "badge check" }, "Licence differs"));
     const c = el("div", { class: row.unique ? "card" : "card copy" }, head, el("div", { class: "muted" }, Core.facts(row, Date.now(), upLicence()).join(" · ")));
     if (!row.unique) return c;
+    // A tick box to choose this fork for combining (only forks with commits of their own can contribute anything).
+    const pickBox = el("input", { type: "checkbox", "aria-label": `Choose ${f.full_name} to combine` });
+    pickBox.checked = combinePicks.has(f.full_name);
+    pickBox.addEventListener("change", () => { if (pickBox.checked) combinePicks.add(f.full_name); else combinePicks.delete(f.full_name); drawCombineButton(); });
+    head.prepend(pickBox);
 
     const titles = el("ul");
     row.cmp.titles.slice(0, 5).forEach((t) => titles.append(el("li", {}, t)));
@@ -262,6 +274,8 @@
     $("repoMsg").textContent = "";
     $("list").replaceChildren();
     cards = new Map();
+    combinePicks = new Set();
+    drawCombineButton();
     $("status").textContent = "Loading forks...";
     drawWatchButton();
     try {
@@ -426,6 +440,10 @@
   $("form").addEventListener("submit", (e) => { e.preventDefault(); load(siteId(), $("repo").value); });
   $("site").addEventListener("change", () => refreshCaps($("site").value));
   $("settings").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("combineBtn").addEventListener("click", () => {
+    if (!current || !combinePicks.size) return;
+    location.href = "combine.html?" + new URLSearchParams({ site: current.site, repo: `${current.owner}/${current.repo}`, forks: [...combinePicks].join(",") });
+  });
   $("deepBtn").addEventListener("click", () => { const q = new URLSearchParams({ site: current ? current.site : siteId() }); if (current) q.set("repo", current.owner + "/" + current.repo); location.href = "deep.html?" + q; });
   $("syncBtn").addEventListener("click", () => { location.href = `sync.html?${new URLSearchParams({ site: current ? current.site : siteId() })}`; });
   $("searchBtn").addEventListener("click", () => {

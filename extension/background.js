@@ -6,7 +6,7 @@
  * - The one GitHub write (forking), the AI call and anything that uses a write token are accepted only from this
  *   extension's own pages, never from a GitHub page.
  * - Keys never leave this file: pages ask for an action and get a result back. */
-importScripts("scanlib.js", "policy.js", "review.js", "hosts.js", "cache.js", "watch.js", "synclib.js");
+importScripts("scanlib.js", "policy.js", "review.js", "hosts.js", "cache.js", "watch.js", "synclib.js", "combinelib.js");
 
 const Scan = self.ForkScoutScan;
 const Policy = self.ForkScoutPolicy;
@@ -15,6 +15,7 @@ const Hosts = self.ForkScoutHosts;
 const Cache = self.ForkScoutCache;
 const Watch = self.ForkScoutWatch;
 const Sync = self.ForkScoutSync;
+const Combine = self.ForkScoutCombine;
 const CONTENT_JS = ["scanlib.js", "hosts.js", "core.js", "content.js"];
 const AI_PREVIEW_MS = 30 * 60 * 1000;
 
@@ -347,7 +348,7 @@ async function syncStatus(msg, site) {
 }
 
 /** The outcome of one workflow run: its state, its link, and the result the workflow reported. */
-async function runResult(site, repo, run, auth) {
+async function runResult(site, repo, run, auth, parse = Sync.parseResult) {
   const out = { id: run.id, status: run.status, conclusion: run.conclusion, url: typeof run.html_url === "string" && run.html_url.startsWith(`${site.web}/`) ? run.html_url : "",
     when: run.updated_at || run.created_at || null, result: null };
   if (run.status !== "completed") return out;
@@ -356,9 +357,12 @@ async function runResult(site, repo, run, auth) {
   const checkId = job && /\/check-runs\/(\d+)$/.exec(job.check_run_url || "");
   if (!checkId) return out;
   const notes = await syncGet(site, `/repos/${repo}/check-runs/${checkId[1]}/annotations`, auth);
-  out.result = notes.ok ? Sync.parseResult(notes.data) : null;
+  out.result = notes.ok ? parse(notes.data) : null;
   return out;
 }
+
+/** A plan step is allowed if it is one of the sync or combine writes, or forking the original with the fork token. */
+const planStepAllowed = (s) => Policy.isSyncWrite(s.method, s.path) || (s.auth === "write" && s.method === "POST" && Policy.isForkPath(s.path));
 
 /** Builds one change as a plan: the exact requests, in words and in full. Nothing is sent until syncRun. */
 async function syncPlan(msg, site) {
@@ -419,7 +423,7 @@ async function syncPlan(msg, site) {
 }
 
 async function storePlan(site, repo, action, steps, summary, display, extra) {
-  for (const s of steps) if (!Policy.isSyncWrite(s.method, s.path)) return { ok: false, error: "That request is not allowed." };
+  for (const s of steps) if (!planStepAllowed(s)) return { ok: false, error: "That request is not allowed." };
   const nonce = crypto.randomUUID();
   await chrome.storage.session.set({ [`plan:${nonce}`]: { site: site.id, repo, action, steps, t: Date.now(), extra } });
   const shown = steps.map((s) => ({ method: s.method, url: `${site.api}${s.path}`,
@@ -435,12 +439,12 @@ async function syncRun(msg, site) {
   await chrome.storage.session.remove(key);
   let last = null;
   for (const s of plan.steps) {
-    if (!Policy.isSyncWrite(s.method, s.path)) return { ok: false, error: "That request is not allowed." };
-    last = await github(site, s.path, { method: s.method, body: s.body || undefined, auth: "sync", cache: false });
+    if (!planStepAllowed(s)) return { ok: false, error: "That request is not allowed." };
+    last = await github(site, s.path, { method: s.method, body: s.body || undefined, auth: s.auth === "write" ? "write" : "sync", cache: false });
     if (!last.ok) return last;
   }
   const out = { ok: true, action: plan.action, repo: plan.repo };
-  if (plan.action === "check" || plan.action === "update") {
+  if (plan.extra && plan.extra.requestId) { // a plan that starts a workflow run (sync check or update, combine check or create)
     out.requestId = plan.extra.requestId;
     out.runId = last && last.data && Number.isInteger(last.data.workflow_run_id) ? last.data.workflow_run_id : null;
   }
@@ -453,16 +457,195 @@ async function syncRunStatus(msg, site) {
   if (!Hosts.isRepoName(msg.repo)) return { ok: false, error: "Not a repository name." };
   const tokens = await getTokens(site.id);
   const auth = tokens.sync ? "sync" : "read";
+  const combine = msg.workflow === "combine";
   let run = null;
   if (Number.isInteger(msg.runId)) {
     const r = await syncGet(site, `/repos/${msg.repo}/actions/runs/${msg.runId}`, auth);
     if (r.ok) run = r.data;
   } else if (typeof msg.requestId === "string") {
-    const r = await syncGet(site, `/repos/${msg.repo}/actions/workflows/${Sync.WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=10`, auth);
+    const r = await syncGet(site, `/repos/${msg.repo}/actions/workflows/${combine ? Combine.WORKFLOW_FILE : Sync.WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=10`, auth);
     if (r.ok) run = Sync.findRun(r.data.workflow_runs, msg.requestId);
   }
   if (!run) return { ok: true, waiting: true }; // GitHub can take a few seconds to list a new run
-  return { ok: true, run: await runResult(site, msg.repo, run, auth) };
+  return { ok: true, run: await runResult(site, msg.repo, run, auth, combine ? Combine.parseResult : Sync.parseResult) };
+}
+
+// ---------------------------------------------------------------- combining forks into one (phase 2)
+// The copying happens in a GitHub Actions workflow in the user's own fork of the original. This part reads everything
+// fresh, checks every pick (it belongs to the original, it has not moved since it was shown, its licence fits, and the
+// exact code that will be copied passes the scan), and builds the start request as a plan like the sync page does.
+
+let combineTextPromise = null;
+const combineText = () => (combineTextPromise ||= Promise.all(["workflows/fork-scout-combine.yml", "workflows/combine.sh"]
+  .map((f) => fetch(chrome.runtime.getURL(f)).then((r) => r.text()))).then(([template, script]) => Combine.buildWorkflow(template, script)));
+const licenceId = (repo) => (!repo || !repo.license ? "none" : !repo.license.spdx_id || repo.license.spdx_id === "NOASSERTION" ? "unrecognised" : String(repo.license.spdx_id).slice(0, 40));
+const firstLine = (s) => String(s || "").split("\n")[0].slice(0, 120);
+const ENTERPRISE_COMBINE = "Combining other people's code into an Enterprise site is not offered yet: bringing outside code into a company site raises licence and company policy questions (such as an open source approval) that need to be settled first. Combine into a github.com fork instead.";
+
+async function tokenLogin(site, auth) {
+  const r = await github(site, "/user", { auth, cache: false });
+  return r.ok && r.data && typeof r.data.login === "string" ? r.data.login : null;
+}
+
+/** Fresh facts about one pick: it is a fork of the original, its licence, its newest commit, its own commits, and a scan. */
+async function combinePick(site, original, base, forkName, auth) {
+  if (!Hosts.isRepoName(forkName)) return { fork: String(forkName).slice(0, 200), error: "Not a repository name." };
+  const info = await syncGet(site, `/repos/${forkName}`, auth);
+  if (!info.ok) return { fork: forkName, error: info.error };
+  const d = info.data;
+  const fromOriginal = (d.parent && d.parent.full_name === original) || (d.source && d.source.full_name === original);
+  if (!fromOriginal) return { fork: d.full_name, error: `${d.full_name} is not a fork of ${original}.` };
+  const head = await syncGet(site, `/repos/${d.full_name}/commits/${encodeURIComponent(d.default_branch)}`, auth);
+  if (!head.ok || !/^[0-9a-f]{40}$/.test((head.data && head.data.sha) || "")) return { fork: d.full_name, error: head.error || "Could not read its newest commit." };
+  const cmp = await syncGet(site, `/repos/${original}/compare/${encodeURIComponent(base)}...${d.owner.login}:${encodeURIComponent(d.default_branch)}`, auth);
+  if (!cmp.ok) return { fork: d.full_name, error: cmp.error };
+  const c = cmp.data;
+  const scan = Scan.scanCompare(await rules(), c.files || []);
+  return {
+    fork: d.full_name, licence: licenceId(d), head: head.data.sha, branch: d.default_branch, ahead: c.ahead_by, behind: c.behind_by, tooMany: c.ahead_by > Combine.MAX_COMMITS,
+    commits: (c.commits || []).map((x) => ({ sha: x.sha, title: firstLine(x.commit && x.commit.message), author: String((x.commit && x.commit.author && x.commit.author.name) || "").slice(0, 80),
+      merge: (x.parents || []).length > 1 })),
+    scan: { verdict: scan.verdict, counts: scan.counts, findings: scan.findings.filter((f) => f[0] !== "LOW").slice(0, 10) },
+  };
+}
+
+/** Everything the combine page shows: the original, the user's fork to combine into, its workflow, and each pick. */
+async function combineStatus(msg, site) {
+  if (site.id !== Hosts.GITHUB_ID) return { ok: false, error: ENTERPRISE_COMBINE };
+  if (!Hosts.isRepoName(msg.repo)) return { ok: false, error: "Not a repository name." };
+  const tokens = await getTokens(site.id);
+  const auth = tokens.sync ? "sync" : "read";
+  const orig = await syncGet(site, `/repos/${msg.repo}`, auth);
+  if (!orig.ok) return orig;
+  const original = orig.data.full_name;
+  const out = { ok: true, site: site.id, web: site.web, original, base: orig.data.default_branch, originalLicence: licenceId(orig.data),
+    hasSyncToken: !!tokens.sync, hasForkToken: !!tokens.write, dest: null };
+  if (tokens.sync) {
+    out.login = await tokenLogin(site, "sync");
+    const candidates = [];
+    if (Hosts.isRepoName(msg.dest)) candidates.push(msg.dest);
+    if (out.login) candidates.push(`${out.login}/${original.split("/")[1]}`);
+    for (const name of candidates) {
+      const r = await syncGet(site, `/repos/${name}`, "sync");
+      if (!r.ok) continue;
+      let follows = (r.data.parent && r.data.parent.full_name === original) || (r.data.source && r.data.source.full_name === original);
+      if (!follows) { // a standalone repository can follow the original through its FORK_SCOUT_UPSTREAM variable
+        const v = await syncGet(site, `/repos/${r.data.full_name}/actions/variables/FORK_SCOUT_UPSTREAM`, "sync");
+        follows = v.ok && v.data && v.data.value === original;
+      }
+      if (follows) {
+        out.dest = { repo: r.data.full_name, defaultBranch: r.data.default_branch, canPush: !!(r.data.permissions && (r.data.permissions.push || r.data.permissions.admin)) };
+        break;
+      }
+    }
+  }
+  if (out.dest) {
+    const file = await syncGet(site, `/repos/${out.dest.repo}/contents/${Combine.WORKFLOW_PATH}`, "sync");
+    if (file.ok && file.data && file.data.content) {
+      const text = Sync.fromBase64(file.data.content);
+      const version = Combine.workflowVersion(text);
+      out.workflow = { installed: true, ours: version !== null, version, current: text === (await combineText()), sha: file.data.sha };
+    } else out.workflow = { installed: false, ours: false, version: null, current: false, sha: null };
+    if (out.workflow.ours) {
+      const wf = await syncGet(site, `/repos/${out.dest.repo}/actions/workflows/${Combine.WORKFLOW_FILE}`, "sync");
+      out.workflow.state = wf.ok ? wf.data.state : null;
+      const runs = await syncGet(site, `/repos/${out.dest.repo}/actions/workflows/${Combine.WORKFLOW_FILE}/runs?per_page=5`, "sync");
+      const list = runs.ok && runs.data ? runs.data.workflow_runs || [] : [];
+      const last = list.find((r) => r.status === "completed");
+      out.lastRun = last ? await runResult(site, out.dest.repo, last, "sync", Combine.parseResult) : null;
+    }
+  }
+  const forks = (Array.isArray(msg.forks) ? msg.forks : []).slice(0, Combine.MAX_PICKS);
+  out.picks = [];
+  for (const f of forks) {
+    const p = await combinePick(site, original, out.base, f, auth);
+    if (!p.error) p.licenceCheck = Combine.licenceCheck(p.licence, out.originalLicence);
+    out.picks.push(p);
+  }
+  return out;
+}
+
+/** Builds one combine change as a plan. For check and create, every pick is re-checked against what the page showed. */
+async function combinePlan(msg, site) {
+  if (site.id !== Hosts.GITHUB_ID) return { ok: false, error: ENTERPRISE_COMBINE };
+  const wanted = Array.isArray(msg.picks) ? msg.picks.slice(0, Combine.MAX_PICKS) : [];
+  const st = await combineStatus({ repo: msg.repo, dest: msg.dest, forks: wanted.map((p) => p && p.fork) }, site);
+  if (!st.ok) return st;
+  if (!st.hasSyncToken) return { ok: false, error: "Add a token for keeping your forks up to date in Settings first; combining uses it too." };
+  const steps = [];
+  const summary = [];
+  let display = null;
+  const action = msg.action;
+  if (action === "fork-original") {
+    if (st.dest) return { ok: false, error: `You already have a fork of ${st.original}: ${st.dest.repo}.` };
+    if (!st.hasForkToken) return { ok: false, error: "Add a token that can create forks in Settings first." };
+    const forkLogin = await tokenLogin(site, "write");
+    if (!forkLogin || forkLogin !== st.login) return { ok: false, error: "Your forking token and your token for keeping forks up to date belong to different accounts. Use tokens from the same account." };
+    steps.push({ method: "POST", path: `/repos/${st.original}/forks`, body: { default_branch_only: true }, auth: "write" });
+    summary.push(`Creates your own fork of ${st.original} in the account ${forkLogin}, with its default branch only. On github.com a fork of a public project is public.`,
+      "Combined changes will go onto new branches there; nothing is added to the original project.");
+    return storePlan(site, st.original, action, steps, summary, null, {});
+  }
+  if (!st.dest) return { ok: false, error: `You do not have a fork of ${st.original} yet. Fork the original first.` };
+  if (!st.dest.canPush) return { ok: false, error: `Your token cannot change ${st.dest.repo}.` };
+  const dest = st.dest.repo;
+  if (action === "install") {
+    if (st.workflow.installed && !st.workflow.ours) return { ok: false, error: `${dest} already has a file at ${Combine.WORKFLOW_PATH} that fork-scout did not write, so it was left alone.` };
+    if (st.workflow.current) return { ok: false, error: "The combine workflow is already set up and up to date." };
+    display = await combineText();
+    const body = { message: st.workflow.installed ? "Update the fork-scout combine workflow" : "Add the fork-scout combine workflow", content: Sync.toBase64(display), branch: st.dest.defaultBranch };
+    if (st.workflow.sha) body.sha = st.workflow.sha;
+    steps.push({ method: "PUT", path: `/repos/${dest}/contents/${Combine.WORKFLOW_PATH}`, body });
+    summary.push(`${st.workflow.installed ? "Replaces" : "Adds"} one file, ${Combine.WORKFLOW_PATH}, on the default branch (${st.dest.defaultBranch}) of ${dest}. It runs only when fork-scout starts it.`,
+      "It uses only GitHub's built-in token, so the branches it makes do not start your other workflows: copied code is not run by your checks unless you open a pull request.");
+  } else if (action === "enable") {
+    steps.push({ method: "PUT", path: `/repos/${dest}/actions/workflows/${Combine.WORKFLOW_FILE}/enable`, body: null });
+    summary.push(`Turns on the fork-scout combine workflow in ${dest}'s Actions. Only this workflow is turned on.`);
+  } else if (action === "check" || action === "create") {
+    if (!st.workflow || !st.workflow.ours) return { ok: false, error: "Set up the combine workflow first." };
+    if (st.workflow.state && st.workflow.state !== "active") return { ok: false, error: "The combine workflow is switched off. Turn it on first." };
+    if (!wanted.length) return { ok: false, error: "Choose at least one fork." };
+    const picks = [];
+    for (const w of wanted) {
+      const fresh = st.picks.find((p) => p.fork.toLowerCase() === String(w.fork || "").toLowerCase());
+      if (!fresh || fresh.error) return { ok: false, error: `${w.fork}: ${fresh ? fresh.error : "not found"}` };
+      if (fresh.head !== w.head) return { ok: false, error: `${fresh.fork} has changed since you looked at it. Look again before combining.` };
+      if (fresh.tooMany) return { ok: false, error: `${fresh.fork} has more than ${Combine.MAX_COMMITS} commits of its own: too many to copy safely.` };
+      const lic = fresh.licenceCheck;
+      if (lic.level === "block" && (lic.final || w.acceptLicence !== true)) return { ok: false, error: `${fresh.fork}: ${lic.text}${lic.final ? "" : " Tick the licence box for this fork if you have checked it and accept the responsibility."}` };
+      let commits = "all";
+      let scan = fresh.scan;
+      if (w.commits !== "all") {
+        const own = new Map(fresh.commits.map((c) => [c.sha, c]));
+        const list = Array.isArray(w.commits) ? w.commits.filter((s) => own.has(s) && !own.get(s).merge) : [];
+        if (!list.length || list.length !== (Array.isArray(w.commits) ? w.commits.length : 0)) return { ok: false, error: `${fresh.fork}: choose commits from its own list (merge commits cannot be chosen).` };
+        // Each chosen commit's own change is what will be copied, so scan exactly that.
+        const counts = { HIGH: 0, MEDIUM: 0, LOW: 0 };
+        for (const sha of list) {
+          const one = await syncGet(site, `/repos/${fresh.fork}/commits/${sha}`, st.hasSyncToken ? "sync" : "read");
+          if (!one.ok) return { ok: false, error: `${fresh.fork}: could not read commit ${sha.slice(0, 10)} to scan it.` };
+          const s = Scan.scanCompare(await rules(), one.data.files || []);
+          for (const k of Object.keys(counts)) counts[k] += s.counts[k];
+        }
+        scan = { verdict: counts.HIGH ? "DO NOT FORK" : counts.MEDIUM ? "REVIEW BEFORE FORKING" : "NO RED FLAGS", counts };
+        commits = list;
+      }
+      if (scan.verdict === "DO NOT FORK") return { ok: false, error: `${fresh.fork}: the scan found serious flags in what would be copied, so it cannot be combined.` };
+      if (scan.verdict === "REVIEW BEFORE FORKING" && w.acceptScan !== true) return { ok: false, error: `${fresh.fork}: the scan raised items to check. Tick its box if you have read them and accept them.` };
+      picks.push({ fork: fresh.fork, head: fresh.head, commits, licence: fresh.licence,
+        scan: scan.verdict === "NO RED FLAGS" ? "no red flags" : "accepted to check" });
+    }
+    const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const body = Combine.dispatchBody({ ref: st.dest.defaultBranch, picks, base: st.base, id, dryRun: action === "check" });
+    steps.push({ method: "POST", path: `/repos/${dest}/actions/workflows/${Combine.WORKFLOW_FILE}/dispatches`, body });
+    summary.push(action === "check"
+      ? `Starts the combine workflow in ${dest} to see which of the ${picks.length} picks apply cleanly onto the newest ${st.base} of ${st.original}. Nothing is pushed.`
+      : `Starts the combine workflow in ${dest}. It makes a new branch, fork-scout/combine-${id}, from the newest ${st.base} of ${st.original}, copies the chosen commits (keeping their authors, leaving out anything that clashes), adds FORK-SCOUT-PROVENANCE.md, and pushes that branch. None of your other branches change.`,
+      "Each fork is copied exactly as fork-scout scanned it, pinned to its newest commit shown on this page.",
+      "The run takes a minute or two and uses this repository's Actions minutes.");
+    return storePlan(site, dest, action, steps, summary, null, { requestId: id });
+  } else return { ok: false, error: "Unknown action." };
+  return storePlan(site, dest, action, steps, summary, display, {});
 }
 
 // ---------------------------------------------------------------- outside services for the deeper scan (phase 2)
@@ -712,6 +895,8 @@ const handlers = {
     return { ok: true };
   },
   "outside": (msg, { site }) => outside(msg, site),
+  "combine-status": (msg, { site }) => combineStatus(msg, site),
+  "combine-plan": (msg, { site }) => combinePlan(msg, site),
   "sync-status": (msg, { site }) => syncStatus(msg, site),
   "sync-plan": (msg, { site }) => syncPlan(msg, site),
   "sync-run": (msg, { site }) => syncRun(msg, site),
@@ -727,7 +912,7 @@ const handlers = {
 };
 const OWN_PAGE_ONLY = new Set(["capabilities", "whoami", "ai-preview", "ai-review", "fork-create", "settings-changed",
   "watch-list", "watch-add", "watch-remove", "watch-seen", "watch-check", "watch-notify",
-  "sync-status", "sync-plan", "sync-run", "sync-run-status", "outside"]);
+  "sync-status", "sync-plan", "sync-run", "sync-run-status", "outside", "combine-status", "combine-plan"]);
 const NO_SITE_NEEDED = new Set(["rules", "open-options", "settings-changed", "watch-list", "watch-check", "watch-notify"]);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

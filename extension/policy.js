@@ -14,7 +14,7 @@
   // Release alerts: the background worker asks for one original's newest release every few hours.
   const RELEASE_RE = new RegExp(`^/repos/${NAME}/${NAME}/releases/latest$`);
   // Keeping a fork up to date: the reads the sync page needs, and the exact writes it may make (each asked first).
-  const WF = "fork-scout-sync\\.yml";
+  const WF = "fork-scout-(sync|combine)\\.yml"; // the two fork-scout workflows: keep up to date, and combine forks
   const R = `^/repos/${NAME}/${NAME}`;
   const SYNC_READ_RE = new RegExp(`${R}/(contents/\\.github/workflows/${WF}|actions/workflows/${WF}(/runs\\?[\\w=&.-]*)?|`
     + `actions/runs/\\d{1,20}(/jobs)?|check-runs/\\d{1,20}/annotations|actions/variables/FORK_SCOUT_(AUTO|UPSTREAM)|`
