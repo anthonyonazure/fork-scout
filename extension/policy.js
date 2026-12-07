@@ -13,6 +13,20 @@
   const FORK_RE = new RegExp(`^/repos/${NAME}/${NAME}/forks$`);
   // Release alerts: the background worker asks for one original's newest release every few hours.
   const RELEASE_RE = new RegExp(`^/repos/${NAME}/${NAME}/releases/latest$`);
+  // Keeping a fork up to date: the reads the sync page needs, and the exact writes it may make (each asked first).
+  const WF = "fork-scout-sync\\.yml";
+  const R = `^/repos/${NAME}/${NAME}`;
+  const SYNC_READ_RE = new RegExp(`${R}/(contents/\\.github/workflows/${WF}|actions/workflows/${WF}(/runs\\?[\\w=&.-]*)?|`
+    + `actions/runs/\\d{1,20}(/jobs)?|check-runs/\\d{1,20}/annotations|actions/variables/FORK_SCOUT_(AUTO|UPSTREAM)|`
+    + `releases/latest|pulls\\?[\\w=&.:%/-]*)$`);
+  const SYNC_WRITES = [
+    ["PUT", new RegExp(`${R}/contents/\\.github/workflows/${WF}$`)],
+    ["POST", new RegExp(`${R}/actions/workflows/${WF}/dispatches$`)],
+    ["PUT", new RegExp(`${R}/actions/workflows/${WF}/enable$`)],
+    ["POST", new RegExp(`${R}/actions/variables$`)],
+    ["PATCH", new RegExp(`${R}/actions/variables/FORK_SCOUT_AUTO$`)],
+    ["POST", new RegExp(`${R}/pulls$`)],
+  ];
 
   const noTraversal = (path) => !path.split("?")[0].split("/").some((p) => p === ".." || p === ".");
   const ok = (re, path) => typeof path === "string" && re.test(path) && noTraversal(path);
@@ -25,6 +39,11 @@
   const isForkPath = (path) => ok(FORK_RE, path);
   /** The release check made by the background worker itself (never on a page's behalf). */
   const isReleasePath = (path) => ok(RELEASE_RE, path);
+  /** Reads the "keep up to date" page needs (the extension's own pages only). */
+  const isSyncRead = (path) => ok(SYNC_READ_RE, path);
+  /** The writes keeping a fork up to date may make, each shown and confirmed first: add or update the workflow file,
+   * start it, turn it on, set its daily switch, and open the pull request it prepared. */
+  const isSyncWrite = (method, path) => SYNC_WRITES.some(([m, re]) => m === method && ok(re, path));
   /** Code search answers with matched snippets only when asked for them. */
   const acceptFor = (path) => (/^\/search\/code\?/.test(path) ? "application/vnd.github.text-match+json" : "application/vnd.github+json");
 
@@ -37,7 +56,7 @@
   const modelOrDefault = (id) => (MODELS.some((m) => m.id === id) ? id : DEFAULT_MODEL);
   const AI_ENDPOINT = "https://api.anthropic.com/v1/messages";
 
-  const api = { isAllowedGet, isAllowedOwnPageGet, isForkPath, isReleasePath, acceptFor, MODELS, DEFAULT_MODEL, modelOrDefault, AI_ENDPOINT };
+  const api = { isAllowedGet, isAllowedOwnPageGet, isForkPath, isReleasePath, isSyncRead, isSyncWrite, acceptFor, MODELS, DEFAULT_MODEL, modelOrDefault, AI_ENDPOINT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ForkScoutPolicy = api;
 })(typeof self !== "undefined" ? self : this);

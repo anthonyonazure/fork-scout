@@ -1,0 +1,65 @@
+# fork-scout-sync-workflow version 1
+# Added by the fork-scout browser extension. Keeps this fork up to date with the original project's newest release.
+# It never changes your branch: it brings the release into a new branch, fork-scout/sync-<release>, and opens a pull
+# request. Merging that pull request is what updates your branch. On a clash it changes nothing and lists the files.
+# Runs when fork-scout asks (Check for clashes, Update now), and once a day only if the repository variable
+# FORK_SCOUT_AUTO is "true". Optional: a FORK_SCOUT_TOKEN secret lets it push releases that change workflow files and
+# lets your own checks run on its pull requests (GitHub does not start them for pull requests opened by its built-in token).
+name: fork-scout sync
+run-name: "fork-scout sync ${{ inputs.request_id || github.event_name }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Your branch to bring up to date (empty means the default branch)"
+        required: false
+        default: ""
+      mode:
+        description: "merge brings the release in; replay re-applies your commits on top of it"
+        required: false
+        default: merge
+        type: choice
+        options: [merge, replay]
+      dry_run:
+        description: "true only checks for clashes; false pushes a branch and opens a pull request"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      request_id:
+        description: "Set by fork-scout so it can find this run"
+        required: false
+        default: ""
+  schedule:
+    - cron: "23 7 * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: fork-scout-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.FORK_SCOUT_AUTO == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # pinned to a commit, not a tag the author can move (v7.0.1)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FORK_SCOUT_TOKEN || github.token }}
+      - name: Bring in the newest release
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SCOUT_TOKEN || github.token }}
+          UPSTREAM: ${{ vars.FORK_SCOUT_UPSTREAM }}
+          BRANCH: ${{ inputs.branch }}
+          MODE: ${{ inputs.mode || 'merge' }}
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run || 'true' }}
+        shell: bash
+        run: |
+          __SYNC_SCRIPT__

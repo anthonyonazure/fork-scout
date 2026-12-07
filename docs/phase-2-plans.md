@@ -41,6 +41,8 @@ Rules that carry over from phase 1 into everything below: every write shows exac
 
 ## 2. Sync with the original's latest release, keeping your changes
 
+**Built in 0.4.0.** As planned, with three changes learned on GitHub: the start request asks GitHub for the run's id so the page follows the right run; new repositories do not let workflows open pull requests, so the workflow leaves the branch ready and the extension opens the pull request with your token; and the workflow reports its result as a one-line note on the run, which the page reads back. The macArmyKnife helper button is not built (its own script already keeps it current).
+
 **The model.** Your macArmyKnife build lives on the `mak/main` branch of your vorssaint-utils fork. Its `scripts/sync-upstream.sh` finds the newest stable Vorssaint release, merges it into a scratch copy of `mak/main`, runs the tests, builds and checks the app, installs it, and only then moves `mak/main` forward with a normal push (never a force push). On a clash it changes nothing and writes a report. Worth noting: it merges the release in rather than replaying your changes on top of it. Replaying (a rebase) gives a tidier history but rewrites it, which needs a force push and breaks anything that tracks the branch. Your own setup shows merging works well, so that is the default here, with "replay on a new branch" as an option that never rewrites your main branch.
 
 **What you would see.** On a fork you own, a "Keep up to date" card: the original's newest release (phase 1's release alerts already detect it), how far your branch is behind that release, a "Check for clashes" button, an "Update now" button with a confirmation, and a switch for "do this automatically on each new release".
