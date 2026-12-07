@@ -1,4 +1,4 @@
-# fork-scout browser extension (version 0.5.0)
+# fork-scout browser extension (version 0.6.0)
 
 Shows the forks of a GitHub repository worth copying, right on the repository's page, with a safety scan of what each fork changed. Works on github.com and on GitHub Enterprise sites you add. Runs in Microsoft Edge and Google Chrome (and other Chromium browsers).
 
@@ -17,6 +17,19 @@ Shows the forks of a GitHub repository worth copying, right on the repository's 
 - **Full results page** (toolbar button, or "Full results" in the panel): AI review, forking, spreadsheet (CSV) and Markdown exports, saved scans you can rerun, and release alerts.
 - **Pattern search.** A plain-language form that builds a search across repositories and forks: name, description, README text, topics, language, stars, last updated and file contents. Choose "has all of these words", "starts with", "whole word" and so on, and the pattern is made for you (or write your own regular expression). It shows the GitHub query it will run, explains what is checked afterwards, tests patterns on sample text with the matches marked, and saves searches.
 - **Release alerts.** Watch a repository; when the original project behind it (for a fork, the project it was forked from) publishes a new release, the toolbar icon shows a count, and optionally a notification. Checked every 6 hours with one small request per project.
+
+## Combine forks (0.6.0)
+
+Tick forks on the results page and press **Combine selected**. The **Combine forks** page copies their changes onto one new branch of your own fork of the original, `fork-scout/combine-<id>`, starting from the original's newest code:
+
+- Each fork is taken **whole**, or as **only the commits you choose** (merge commits cannot be chosen; their changes come through the others).
+- A whole fork that clashes is left out entirely; with chosen commits only the clashing commit is left out. Authors are kept, and `FORK-SCOUT-PROVENANCE.md` records every copied commit, its author, its fork's licence and the scan result.
+- **Licence check** against the original's licence: permissive licences fit anywhere; GPL-family code into a permissive project, Apache 2.0 into GPL 2.0, and forks with no licence are blocked unless you tick that you have checked and accept it; an original with no licence cannot be combined into at all. Guidance, not legal advice.
+- Before anything starts, the background worker re-reads every pick: it must be a fork of the original, must not have moved since the page showed it (each pick is pinned to that commit), and the exact code to be copied must pass the scan (serious flags block; items to check need a tick). Chosen commits are scanned one by one, because a commit on its own can contain lines the fork later removed.
+- The copying runs in a short workflow in your fork (`workflows/fork-scout-combine.yml` with `workflows/combine.sh`), shown in full before it is added, started only by fork-scout, and using only GitHub's built-in token: the branches it pushes do not start your other workflows, so copied code is not run by your checks.
+- There is deliberately no "open the pull request" button: a pull request opened with your account would run your repository's own checks, with its secrets, on the copied commits. The page links to GitHub so you can open it after reviewing the branch.
+- **Fork the original** creates your fork first if you have none (with your forking token, which must belong to the same account as your token for keeping forks up to date).
+- Combining into an Enterprise site is not offered: bringing outside code into a company site raises licence and company policy questions that come first.
 
 ## Deep scan (0.5.0)
 

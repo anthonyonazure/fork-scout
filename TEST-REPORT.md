@@ -68,3 +68,15 @@ Date: 2026-12-07. Automated suite: 170 tests, run by CI.
 - **Live, read only, in headless Microsoft Edge**: fork-scout itself (clean), slugify (workflow pins, missing permissions, Scorecard 4.5), OWASP NodeGoat (Scorecard 3.3), and snyk-labs/nodejs-goof, a deliberately vulnerable demo app (980 dependencies read from a 778 KB lock file, 326 known vulnerabilities reported by OSV, the first 40 listed with severity). No script errors. These runs led to three fixes: quieter rules on whole application files, credentials files judged by content not name, and lock files up to 4 MB.
 
 Not covered by the browser part: secrets in older history, every file's contents, and binary contents.
+
+# Browser extension 0.6.0 checks: combine forks
+
+Date: 2026-12-07. Automated suite: 199 tests, run by CI.
+
+- **The combine script against real git repositories** (`extension/test/combine-script.test.js`): an original, six forks and a checkout of the user's own fork, under bash 3.2 and 5 started like a GitHub Actions step. A whole fork that clashes is left out entirely while the others are copied; a real run pushes one new branch with the copies and a provenance file and leaves main alone; authors are kept and each copy notes its source commit; with chosen commits only the clashing commit is left out; a fork that clashes with the original copies nothing and fails the run; merge commits are not copied; a fork that moved on after it was scanned is copied as scanned; chosen commits that are not the fork's own are ignored and said so; broken or unsafe inputs are refused before anything happens.
+- **The licence check**: permissive into anything, GPL-family into permissive blocked, GPL 3 into GPL 2 blocked, Apache 2.0 into GPL 2 blocked, GPL 2 into GPL 3 and AGPL into GPL 3 flagged, MPL flagged, no licence blocked (and an original with no licence cannot be accepted at all).
+- **The background worker** (fake browser): Enterprise destinations refused with the policy reason; picks pinned to the head shown and refused when moved; licence blocks need acceptance; chosen commits scanned one by one, so a serious line in one blocks it; commits not the fork's own refused; forking the original needs both tokens on the same account and uses the forking token; setup adds exactly the workflow file shown.
+- **Live on GitHub**, in a public test fork Anthony approved (`anthonyonazure/slugify`), driven through the extension page in headless Microsoft Edge: Fork the original created the fork; the workflow was added and was on straight away; a check and a real run combined three real public forks of slugify (one as a single chosen commit) onto `fork-scout/combine-7f9729fe46ae`, with the provenance file and every author kept; the page offered a GitHub link instead of opening a pull request; no pull request or issue was opened anywhere. A separate check-only run with three forks editing the same files left the clashing one out and copied the rest.
+
+Not built: combining into an Enterprise site.
+
