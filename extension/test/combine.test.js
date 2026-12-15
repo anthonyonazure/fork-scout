@@ -140,6 +140,16 @@ test("combine status: your fork, the workflow, and each pick with its licence, c
   assert.strictEqual(st.picks[0].head, HEAD_A);
 });
 
+test("a fork of a fork is not used as the destination (the workflow would start from a different project)", async () => {
+  const route = fakeGithub();
+  const b = boot({ local: settings, route: (url, init) => (url === "https://api.github.com/repos/me/proj"
+    ? response(200, { full_name: "me/proj", default_branch: "main", parent: { full_name: "middle/proj" }, source: { full_name: "orig/proj" }, permissions: { push: true } })
+    : route(url, init)) });
+  const st = await call(b, { type: "combine-status", forks: [] });
+  assert.ok(st.ok, st.error);
+  assert.strictEqual(st.dest, null);
+});
+
 test("combining into an Enterprise site is refused, with the policy reason", async () => {
   const b = boot({ local: settings, route: fakeGithub() });
   const r = await b.call({ type: "combine-plan", site: "acme.ghe.com", repo: "orig/proj", action: "create", picks: [] }, ownPage);
